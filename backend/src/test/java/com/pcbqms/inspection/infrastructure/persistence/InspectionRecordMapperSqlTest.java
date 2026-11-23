@@ -15,6 +15,8 @@ class InspectionRecordMapperSqlTest {
         String later = sql(20L, false);
 
         assertThat(first).contains("COUNT(*) OVER() AS total_count", "LIMIT ? OFFSET ?");
+        assertThat(first).contains("JOIN qms_work_order work_order ON work_order.id = task.work_order_id")
+            .doesNotContain("LEFT JOIN qms_work_order");
         assertThat(first.indexOf("COUNT(*) OVER()"))
             .isLessThan(first.indexOf("LIMIT ? OFFSET ?"));
         assertThat(later).contains("LIMIT ? OFFSET ?").doesNotContain("COUNT(*) OVER()");

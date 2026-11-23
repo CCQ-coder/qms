@@ -14,7 +14,7 @@ public interface InspectionRecordMapper extends BaseMapper<InspectionRecord> {
         <script>
         SELECT record.*<if test="includeTotal">, COUNT(*) OVER() AS total_count</if> FROM qms_inspection_record record
         JOIN qms_inspection_task task ON task.id = record.task_id AND task.tenant_code = record.tenant_code
-        LEFT JOIN qms_work_order work_order ON work_order.id = task.work_order_id
+        JOIN qms_work_order work_order ON work_order.id = task.work_order_id
           AND work_order.tenant_code = record.tenant_code
         WHERE record.tenant_code = #{tenantCode} AND task.status = 'COMPLETED'
           AND (task.task_type = 'FINISHED' OR task.process_code = 'FQC')
