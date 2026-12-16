@@ -68,6 +68,8 @@ public record GatewayWorkOrderRequest(
     BigDecimal pnlWidth,
     Integer productionNoticeOrderQuantity,
     Integer unreceivedQuantity,
-    LocalDate lastWarehouseDate
+    LocalDate lastWarehouseDate,
+    Integer panelCount,
+    String warehouseStatusLabel
 ) {
 }

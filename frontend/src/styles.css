@@ -200,7 +200,7 @@ body, .app-shell { background: var(--qms-canvas); }.app-aside { border-right: 1p
 .equipment-template-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }.equipment-template-toolbar .el-select { width: min(240px, 100%); }.equipment-template-toolbar .el-button { margin-left: auto; }.completion-item-table { margin-bottom: 18px; }.completion-item-table .el-input-number { width: min(140px, 100%); }.value-unit { margin-left: 8px; color: #667085; font-size: 12px; }
 @media (max-width: 640px) { .equipment-template-toolbar .el-select, .equipment-template-toolbar .el-button { width: 100%; margin-left: 0; } }
 
-.ncr-detail-editor { display: grid; grid-template-columns: 180px 140px 130px 90px 80px 130px 115px 130px 160px 160px 60px; align-items: center; gap: 8px; padding: 8px 0; min-width: 1490px; }
+.ncr-detail-editor { display: grid; grid-template-columns: 180px 150px 140px 130px 90px 80px 145px 115px 130px 160px 160px 60px; align-items: center; gap: 8px; padding: 8px 0; min-width: 1690px; }
 .ncr-detail-editor-scroll { overflow-x: auto; }
 .ncr-detail-editor-header { color: #52799c; font-size: 12px; font-weight: 650; border-bottom: 1px solid #dce4ee; }
 .ncr-detail-editor .el-input-number { width: 100%; }

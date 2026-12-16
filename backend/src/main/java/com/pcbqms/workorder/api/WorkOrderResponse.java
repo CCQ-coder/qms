@@ -74,7 +74,9 @@ public record WorkOrderResponse(
     BigDecimal pnlWidth,
     Integer productionNoticeOrderQuantity,
     Integer unreceivedQuantity,
-    LocalDate lastWarehouseDate
+    LocalDate lastWarehouseDate,
+    Integer panelCount,
+    String warehouseStatusLabel
 ) {
     /** Compatibility constructor for integrations that only consume the original work-order fields. */
     public WorkOrderResponse(
@@ -107,7 +109,7 @@ public record WorkOrderResponse(
             null, null, null, null, null, null, null, null, null, null,
             null, null, null, null, null, null, null, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null,
-            updatedAt, batches, null, null, null, null, null, null, null, null);
+            updatedAt, batches, null, null, null, null, null, null, null, null, null, null);
     }
 
     public static WorkOrderResponse from(WorkOrder workOrder, List<ProductionBatch> batches) {
@@ -179,7 +181,9 @@ public record WorkOrderResponse(
             workOrder.getPnlWidth(),
             workOrder.getProductionNoticeOrderQuantity(),
             workOrder.getUnreceivedQuantity(),
-            workOrder.getLastWarehouseDate()
+            workOrder.getLastWarehouseDate(),
+            workOrder.getPanelCount(),
+            workOrder.getWarehouseStatusLabel()
         );
     }
 

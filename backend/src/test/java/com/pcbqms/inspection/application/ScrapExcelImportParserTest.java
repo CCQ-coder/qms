@@ -27,7 +27,7 @@ class ScrapExcelImportParserTest {
         assertThat(row.layerCount()).isEqualTo(4);
         assertThat(row.quantity()).isEqualTo(55);
         assertThat(row.singlePcsArea()).isEqualByComparingTo("0.02907");
-        assertThat(row.scrapArea()).isEqualByComparingTo("1.59885");
+        assertThat(row.scrapArea()).isEqualByComparingTo("1.5989");
         assertThat(row.scrapReason()).isEqualTo("锣坏机器故障");
         assertThat(row.department()).isEqualTo("成型");
         assertThat(row.station()).isEqualTo("来料");
@@ -39,6 +39,35 @@ class ScrapExcelImportParserTest {
 
         assertThat(result.rows()).isEmpty();
         assertThat(result.errors()).singleElement().asString().contains("第 3 行", "数量");
+    }
+
+    @Test
+    void readsDocumentNumberAndEightDigitUnitArea() throws Exception {
+        try (var workbook = new XSSFWorkbook(); var bytes = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet();
+            var header = sheet.createRow(0);
+            for (int i = 0; i < HEADERS.length; i++) header.createCell(i).setCellValue(HEADERS[i]);
+            header.createCell(10).setCellValue("单据编号");
+            var row = sheet.createRow(1);
+            row.createCell(0).setCellValue(LocalDate.of(2026, 12, 10).atStartOfDay());
+            row.createCell(1).setCellValue(4);
+            row.createCell(2).setCellValue("31281");
+            row.createCell(3).setCellValue(2);
+            row.createCell(4).setCellValue("0.02907012");
+            row.createCell(5).setCellValue("钻偏");
+            row.createCell(6).setCellValue("钻孔");
+            row.createCell(7).setCellValue("0.05814024");
+            row.createCell(8).setCellValue("钻孔");
+            row.createCell(10).setCellValue("SCRAP-001");
+            workbook.write(bytes);
+
+            var result = new ScrapExcelImportParser().parse(bytes.toByteArray());
+
+            assertThat(result.errors()).isEmpty();
+            assertThat(result.rows().getFirst().documentNo()).isEqualTo("SCRAP-001");
+            assertThat(result.rows().getFirst().singlePcsArea()).isEqualByComparingTo("0.02907012");
+            assertThat(result.rows().getFirst().scrapArea()).isEqualByComparingTo("0.0581");
+        }
     }
 
     @Test

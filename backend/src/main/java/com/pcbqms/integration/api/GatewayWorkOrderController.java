@@ -45,7 +45,7 @@ public class GatewayWorkOrderController {
             request.aBoardPanelQuantity(), request.bBoardPanelQuantity(), request.panelizationNo(), request.estimatedYieldRate(),
             request.plannedMaterialIssueQuantity(), request.materialInputQuantity(), request.cumulativeScrapQuantity(),
             request.cumulativeDefectQuantity(), request.pnlLength(), request.pnlWidth(), request.productionNoticeOrderQuantity(),
-            request.unreceivedQuantity(), request.lastWarehouseDate()
+            request.unreceivedQuantity(), request.lastWarehouseDate(), request.panelCount(), request.warehouseStatusLabel()
         )));
     }
 

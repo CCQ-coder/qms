@@ -29,6 +29,7 @@ import com.pcbqms.workorder.infrastructure.persistence.WorkOrderMapper;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,6 +55,11 @@ public class NonconformityApplicationService {
     private final WorkOrderMapper workOrderMapper;
     private final ProductionBatchMapper productionBatchMapper;
     private final NonconformityDetailMapper nonconformityDetailMapper;
+
+    private static BigDecimal calculatedScrapArea(BigDecimal singlePcsArea, int quantity) {
+        return singlePcsArea == null ? null
+            : singlePcsArea.multiply(BigDecimal.valueOf(quantity)).setScale(4, RoundingMode.HALF_UP);
+    }
 
     @Transactional
     public void syncDeviceDefects(List<FinishedTestDeviceSummaryService.Summary> summaries) {
@@ -92,8 +98,7 @@ public class NonconformityApplicationService {
                     && details.getFirst().getScrapQuantity() != (int) unreviewed) {
                     var detail = details.getFirst();
                     detail.setScrapQuantity((int) unreviewed);
-                    detail.setScrapArea(detail.getSinglePcsArea() == null ? null
-                        : detail.getSinglePcsArea().multiply(BigDecimal.valueOf(unreviewed)));
+                    detail.setScrapArea(calculatedScrapArea(detail.getSinglePcsArea(), (int) unreviewed));
                     nonconformityDetailMapper.updateById(detail);
                 }
                 continue;
@@ -243,8 +248,7 @@ public class NonconformityApplicationService {
         }
         detail.setScrapQuantity(request.scrapQuantity());
         detail.setScrapReason(request.scrapReason());
-        detail.setScrapArea(detail.getSinglePcsArea() == null ? null
-            : detail.getSinglePcsArea().multiply(BigDecimal.valueOf(request.scrapQuantity())));
+        detail.setScrapArea(calculatedScrapArea(detail.getSinglePcsArea(), request.scrapQuantity()));
         detail.setManuallyAdjusted(true);
         nonconformityDetailMapper.updateById(detail);
     }
@@ -466,10 +470,9 @@ public class NonconformityApplicationService {
                 ? line.materialNo().trim() : workOrder == null ? null : workOrder.getMaterialNo());
             detail.setLayerCount(line.layerCount() != null ? line.layerCount()
                 : workOrder == null ? null : workOrder.getLayerCount());
-            if (line.singlePcsArea() != null) detail.setSinglePcsArea(line.singlePcsArea());
-            detail.setScrapArea(line.scrapArea() != null ? line.scrapArea()
-                : detail.getSinglePcsArea() == null ? null
-                    : detail.getSinglePcsArea().multiply(BigDecimal.valueOf(line.scrapQuantity())));
+            if (workOrder == null && line.singlePcsArea() != null) detail.setSinglePcsArea(line.singlePcsArea());
+            detail.setScrapArea(line.scrapArea() != null ? line.scrapArea().setScale(4, RoundingMode.HALF_UP)
+                : calculatedScrapArea(detail.getSinglePcsArea(), line.scrapQuantity()));
             detail.setStatus(ncr.getStatus());
             detail.setManuallyAdjusted(true);
             nonconformityDetailMapper.insert(detail);
@@ -481,45 +484,70 @@ public class NonconformityApplicationService {
     @Transactional
     public boolean createImportedScrapRow(String documentId, String importer,
                                            ScrapExcelImportParser.ScrapRow row, WorkOrder order) {
+        return createImportedScrapRows(documentId, importer, List.of(row), java.util.Collections.singletonList(order));
+    }
+
+    @Transactional
+    public boolean createImportedScrapRows(String documentId, String importer,
+                                            List<ScrapExcelImportParser.ScrapRow> rows, List<WorkOrder> orders) {
+        if (rows.isEmpty() || rows.size() != orders.size()) throw new IllegalArgumentException("导入明细与生产指令数量不一致");
         String tenant = TenantContext.tenantCode();
-        String sourceKey = "scrap:" + documentId + ":" + row.rowNumber();
+        var first = rows.getFirst();
+        String sourceKey = "scrap:" + documentId + ":"
+            + (StringUtils.hasText(first.documentNo()) ? "document:" + first.documentNo() : first.rowNumber());
         if (nonconformityMapper.selectCount(Wrappers.lambdaQuery(Nonconformity.class)
             .eq(Nonconformity::getTenantCode, tenant).eq(Nonconformity::getSourceGroupKey, sourceKey)) > 0) return false;
+        for (var row : rows) {
+            if (!java.util.Objects.equals(first.documentNo(), row.documentNo())
+                || !first.date().equals(row.date()) || !first.department().equals(row.department())) {
+                throw new IllegalArgumentException("同一单据编号的时间和责任部门必须一致");
+            }
+        }
+        if (StringUtils.hasText(first.documentNo()) && nonconformityMapper.selectCount(
+            Wrappers.lambdaQuery(Nonconformity.class).eq(Nonconformity::getTenantCode, tenant)
+                .eq(Nonconformity::getNcrNo, first.documentNo())) > 0) {
+            throw new IllegalArgumentException("单据编号已存在：" + first.documentNo());
+        }
         Nonconformity ncr = new Nonconformity();
         ncr.setId(UUID.randomUUID().toString());
         ncr.setTenantCode(tenant);
-        ncr.setNcrNo(nextNcrNo());
-        ncr.setWorkOrderId(order == null ? null : order.getId());
+        ncr.setNcrNo(StringUtils.hasText(first.documentNo()) ? first.documentNo() : nextNcrNo());
+        ncr.setWorkOrderId(orders.stream().filter(java.util.Objects::nonNull).findFirst().map(WorkOrder::getId).orElse(null));
         ncr.setStatus("OPEN");
         ncr.setSourceType("EXCEL");
         ncr.setSourceGroupKey(sourceKey);
-        ncr.setDetectionDate(row.date());
+        ncr.setDetectionDate(first.date());
         ncr.setProcessCode("FQC");
-        ncr.setProcessName(row.station());
-        ncr.setResponsibleDepartment(row.department());
+        ncr.setProcessName(first.station());
+        ncr.setResponsibleDepartment(first.department());
         ncr.setDispositionMethod("SCRAP");
         ncr.setInitiatedBy(importer);
         ncr.setCreatedAt(LocalDateTime.now());
         nonconformityMapper.insert(ncr);
 
-        NonconformityDetail detail = new NonconformityDetail();
-        detail.setId(UUID.randomUUID().toString());
-        detail.setTenantCode(tenant);
-        detail.setNonconformityId(ncr.getId());
-        detail.setLineNo(1);
-        detail.setWorkOrderId(order == null ? null : order.getId());
-        detail.setInternalProductNo(row.internalProductNo());
-        detail.setLayerCount(row.layerCount());
-        detail.setProcessCode("FQC");
-        detail.setProcessName(row.station());
-        detail.setUnit("PCS");
-        detail.setSinglePcsArea(row.singlePcsArea());
-        detail.setScrapQuantity(row.quantity());
-        detail.setScrapArea(row.scrapArea());
-        detail.setScrapReason(row.scrapReason());
-        detail.setRemark(row.remark());
-        detail.setStatus("OPEN");
-        nonconformityDetailMapper.insert(detail);
+        for (int index = 0; index < rows.size(); index++) {
+            var row = rows.get(index);
+            WorkOrder order = orders.get(index);
+            NonconformityDetail detail = new NonconformityDetail();
+            detail.setId(UUID.randomUUID().toString());
+            detail.setTenantCode(tenant);
+            detail.setNonconformityId(ncr.getId());
+            detail.setLineNo(index + 1);
+            detail.setWorkOrderId(order == null ? null : order.getId());
+            detail.setInternalProductNo(row.internalProductNo());
+            detail.setLayerCount(row.layerCount());
+            detail.setProcessCode("FQC");
+            detail.setProcessName(row.station());
+            detail.setUnit("PCS");
+            detail.setSinglePcsArea(order != null && order.getSinglePcsArea() != null
+                ? order.getSinglePcsArea() : row.singlePcsArea());
+            detail.setScrapQuantity(row.quantity());
+            detail.setScrapArea(row.scrapArea().setScale(4, RoundingMode.HALF_UP));
+            detail.setScrapReason(row.scrapReason());
+            detail.setRemark(row.remark());
+            detail.setStatus("OPEN");
+            nonconformityDetailMapper.insert(detail);
+        }
         return true;
     }
 
@@ -549,6 +577,7 @@ public class NonconformityApplicationService {
             throw new IllegalArgumentException("生产指令输入时间缺失或晚于 Excel 表格时间");
         }
         detail.setWorkOrderId(order.getId());
+        if (order.getSinglePcsArea() != null) detail.setSinglePcsArea(order.getSinglePcsArea());
         ncr.setWorkOrderId(order.getId());
         nonconformityDetailMapper.updateById(detail);
         nonconformityMapper.updateById(ncr);
@@ -567,8 +596,7 @@ public class NonconformityApplicationService {
         detail.setUnit(StringUtils.hasText(unit) ? unit.trim() : "PCS");
         detail.setSinglePcsArea(workOrder == null ? null : workOrder.getSinglePcsArea());
         detail.setScrapQuantity(scrapQuantity);
-        detail.setScrapArea(workOrder == null || workOrder.getSinglePcsArea() == null ? null
-            : workOrder.getSinglePcsArea().multiply(BigDecimal.valueOf(scrapQuantity)));
+        detail.setScrapArea(calculatedScrapArea(detail.getSinglePcsArea(), scrapQuantity));
         detail.setScrapReason(scrapReason);
         detail.setRemark(remark);
         detail.setStatus("OPEN");

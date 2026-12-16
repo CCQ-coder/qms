@@ -5,7 +5,8 @@ export type SummaryDimension = 'workOrderNo' | 'internalProductNo' | 'dateEquipm
 export function groupFinishedTestSummary(rows: FinishedTestDeviceSummary[], dimension: SummaryDimension) {
   const groups = new Map<string, {
     key: string; inspectionDate: string; equipmentCode: string; workOrderNo: string; customerOrderNo: string;
-    internalProductNo: string; materials: Set<string>; totalCount: number; goodCount: number; badCount: number
+    internalProductNo: string; materials: Set<string>; totalCount: number; goodCount: number; badCount: number;
+    customerOrderQuantity?: number; materialInputQuantity?: number; panelCount?: number; aBoardPanelQuantity?: number
   }>()
   for (const row of rows) {
     const key = dimension === 'workOrderNo' ? row.workOrderNo
@@ -16,6 +17,10 @@ export function groupFinishedTestSummary(rows: FinishedTestDeviceSummary[], dime
       equipmentCode: dimension === 'dateEquipmentOrder' ? row.equipmentCode : '',
       workOrderNo: dimension === 'internalProductNo' ? '' : row.workOrderNo,
       customerOrderNo: dimension === 'internalProductNo' ? '' : (row.customerOrderNo || ''),
+      customerOrderQuantity: row.customerOrderQuantity,
+      materialInputQuantity: row.materialInputQuantity,
+      panelCount: row.panelCount,
+      aBoardPanelQuantity: row.aBoardPanelQuantity,
       internalProductNo: row.internalProductNo || '未填写厂内编号',
       materials: new Set<string>(), totalCount: 0, goodCount: 0, badCount: 0
     }

@@ -217,6 +217,9 @@ public class WorkOrderApplicationService {
         if (StringUtils.hasText(request.warehouseStatus())) {
             workOrder.setWarehouseStatus(request.warehouseStatus());
         }
+        if (StringUtils.hasText(request.warehouseStatusLabel())) {
+            workOrder.setWarehouseStatusLabel(request.warehouseStatusLabel().trim());
+        }
         workOrder.setMaterialInputDate(request.materialInputDate());
         workOrder.setPcsLength(request.pcsLength());
         workOrder.setPcsWidth(request.pcsWidth());
@@ -232,6 +235,7 @@ public class WorkOrderApplicationService {
         workOrder.setProductionNoticeNo(request.productionNoticeNo());
         workOrder.setInputDate(request.inputDate());
         workOrder.setSinglePcsArea(request.singlePcsArea());
+        if (request.panelCount() != null) workOrder.setPanelCount(request.panelCount());
         if (request.pnlLength() != null) workOrder.setPnlLength(request.pnlLength());
         if (request.pnlWidth() != null) workOrder.setPnlWidth(request.pnlWidth());
         workOrder.setABoardLength(request.aBoardLength());

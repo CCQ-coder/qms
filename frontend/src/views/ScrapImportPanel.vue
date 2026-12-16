@@ -70,7 +70,7 @@ onBeforeUnmount(() => { if (timer != null) window.clearInterval(timer) })
 <template>
   <div v-if="canImport" class="scrap-import-actions"><el-button type="primary" @click="open">批量导入报废明细</el-button><el-button @click="downloadTemplate">下载模板</el-button></div>
   <el-dialog v-model="visible" title="批量导入报废明细" width="min(900px, 94vw)" @closed="jobs = []">
-    <p class="helper-text">按十列模板填写。上传后后台逐行导入；未找到唯一合适生产指令的明细可在报废明细表手工关联。</p>
+    <p class="helper-text">模板末列为单据编号；多行填写相同编号会导入同一张报废单。原十列模板仍可导入。未找到唯一合适生产指令的明细可在报废明细表手工关联。</p>
     <div class="task-queue-actions">
       <el-button @click="downloadTemplate">下载空白模板</el-button>
       <input type="file" accept=".xlsx" aria-label="选择报废明细 Excel" @change="selectedFile = ($event.target as HTMLInputElement).files?.[0]" />

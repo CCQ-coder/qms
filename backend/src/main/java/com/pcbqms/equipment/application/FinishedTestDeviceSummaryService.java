@@ -39,7 +39,16 @@ public class FinishedTestDeviceSummaryService {
                           String pcbMaterialNo, long totalCount, long goodCount, long badCount, double passRate) { }
     public record DeviceSummary(LocalDate inspectionDate, String equipmentCode, String workOrderNo,
                                 String customerOrderNo, String internalProductNo, String pcbMaterialNo,
-                                long totalCount, long goodCount, long badCount, double passRate) { }
+                                long totalCount, long goodCount, long badCount, double passRate,
+                                Integer customerOrderQuantity, Integer materialInputQuantity,
+                                Integer panelCount, Integer aBoardPanelQuantity) {
+        public DeviceSummary(LocalDate inspectionDate, String equipmentCode, String workOrderNo,
+                             String customerOrderNo, String internalProductNo, String pcbMaterialNo,
+                             long totalCount, long goodCount, long badCount, double passRate) {
+            this(inspectionDate, equipmentCode, workOrderNo, customerOrderNo, internalProductNo,
+                pcbMaterialNo, totalCount, goodCount, badCount, passRate, null, null, null, null);
+        }
+    }
     public record SettlementCandidate(String materialKey, String workOrderNo, String internalProductNo,
                                       LocalDateTime firstDetectionAt, LocalDateTime lastDetectionAt,
                                       int equipmentCount, long tested, long good, long bad) { }
@@ -373,7 +382,9 @@ public class FinishedTestDeviceSummaryService {
                 StringUtils.hasText(assetNo) ? assetNo : Objects.toString(sample.equipmentId(), "未关联设备"),
                 item.order().getWorkOrderNo(), item.order().getCustomerOrderNo(),
                 item.order().getInternalProductNo(), sample.materialNo(), tested, tested - bad, bad,
-                tested == 0 ? 0 : Math.round((tested - bad) * 10000.0 / tested) / 100.0);
+                tested == 0 ? 0 : Math.round((tested - bad) * 10000.0 / tested) / 100.0,
+                item.order().getCustomerOrderQuantity(), item.order().getMaterialInputQuantity(),
+                item.order().getPanelCount(), item.order().getABoardPanelQuantity());
         }).sorted(Comparator.comparing(DeviceSummary::inspectionDate).reversed()
             .thenComparing(DeviceSummary::equipmentCode).thenComparing(DeviceSummary::workOrderNo)).toList();
     }

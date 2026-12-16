@@ -464,7 +464,7 @@ class NonconformityApplicationServiceTest {
         assertThat(response.workOrderNo()).isNull();
         assertThat(response.details().getFirst().internalProductNo()).isEqualTo("12893");
         assertThat(response.details().getFirst().materialNo()).isEqualTo("12893a");
-        assertThat(response.details().getFirst().scrapArea()).isEqualByComparingTo("0.07176");
+        assertThat(response.details().getFirst().scrapArea()).isEqualByComparingTo("0.0718");
         verify(workOrderMapper, never()).selectOne(any());
     }
 
@@ -489,7 +489,32 @@ class NonconformityApplicationServiceTest {
         assertThat(detail.getValue().getInternalProductNo()).isEqualTo("31281");
         assertThat(detail.getValue().getLayerCount()).isEqualTo(4);
         assertThat(detail.getValue().getSinglePcsArea()).isEqualByComparingTo("0.02907");
-        assertThat(detail.getValue().getScrapArea()).isEqualByComparingTo("1.59885");
+        assertThat(detail.getValue().getScrapArea()).isEqualByComparingTo("1.5989");
+    }
+
+    @Test
+    void importsRowsWithTheSameDocumentNumberAsOneNcrWithTwoDetails() {
+        TenantContext.set("customer-b", "admin");
+        var first = new ScrapExcelImportParser.ScrapRow(2, LocalDate.of(2026, 12, 10), 4,
+            "31281", 55, new BigDecimal("0.02907012"), "钻偏", "钻孔",
+            new BigDecimal("1.598856"), "钻孔", "第一行", "SCRAP-001");
+        var second = new ScrapExcelImportParser.ScrapRow(3, LocalDate.of(2026, 12, 10), 4,
+            "31282", 2, new BigDecimal("0.01234567"), "断线", "钻孔",
+            new BigDecimal("0.024691"), "测试", "第二行", "SCRAP-001");
+
+        boolean inserted = service().createImportedScrapRows("document-1", "importer",
+            List.of(first, second), java.util.Arrays.asList(null, null));
+
+        assertThat(inserted).isTrue();
+        ArgumentCaptor<Nonconformity> ncr = ArgumentCaptor.forClass(Nonconformity.class);
+        ArgumentCaptor<NonconformityDetail> details = ArgumentCaptor.forClass(NonconformityDetail.class);
+        verify(nonconformityMapper).insert(ncr.capture());
+        verify(nonconformityDetailMapper, org.mockito.Mockito.times(2)).insert(details.capture());
+        assertThat(ncr.getValue().getNcrNo()).isEqualTo("SCRAP-001");
+        assertThat(ncr.getValue().getSourceGroupKey()).isEqualTo("scrap:document-1:document:SCRAP-001");
+        assertThat(details.getAllValues()).extracting(NonconformityDetail::getLineNo).containsExactly(1, 2);
+        assertThat(details.getAllValues()).extracting(NonconformityDetail::getScrapArea)
+            .containsExactly(new BigDecimal("1.5989"), new BigDecimal("0.0247"));
     }
 
     @Test

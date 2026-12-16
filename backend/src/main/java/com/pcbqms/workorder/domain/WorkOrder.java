@@ -27,6 +27,7 @@ public class WorkOrder {
     private String boardThickness;
     private String copperThickness;
     private String warehouseStatus;
+    private String warehouseStatusLabel;
     private LocalDate releasedAt;
     private LocalDate materialInputDate;
     private BigDecimal pcsLength;
@@ -43,6 +44,7 @@ public class WorkOrder {
     private String productionNoticeNo;
     private LocalDate inputDate;
     private BigDecimal singlePcsArea;
+    private Integer panelCount;
     private BigDecimal pnlLength;
     private BigDecimal pnlWidth;
     private BigDecimal aBoardLength;

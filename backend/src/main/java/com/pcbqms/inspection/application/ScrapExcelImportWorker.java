@@ -12,7 +12,9 @@ import com.pcbqms.workorder.infrastructure.persistence.WorkOrderMapper;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -65,16 +67,23 @@ public class ScrapExcelImportWorker {
             int unmatched = 0;
             int invalid = parsed.errors().size();
             int total = parsed.rows().size() + invalid;
+            Map<String, List<ScrapExcelImportParser.ScrapRow>> groups = new LinkedHashMap<>();
             for (var row : parsed.rows()) {
+                String key = row.documentNo() == null ? "row:" + row.rowNumber() : "document:" + row.documentNo();
+                groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(row);
+            }
+            for (var group : groups.values()) {
                 try {
-                    WorkOrder order = ScrapWorkOrderMatcher.closest(row.internalProductNo(), row.date(), orders).orElse(null);
-                    nonconformityService.createImportedScrapRow(document.getId(), document.getCreatedBy(), row, order);
-                    imported++;
-                    if (order == null) unmatched++;
+                    List<WorkOrder> matched = group.stream().map(row ->
+                        ScrapWorkOrderMatcher.closest(row.internalProductNo(), row.date(), orders).orElse(null)).toList();
+                    nonconformityService.createImportedScrapRows(document.getId(), document.getCreatedBy(), group, matched);
+                    imported += group.size();
+                    unmatched += (int) matched.stream().filter(java.util.Objects::isNull).count();
                 } catch (RuntimeException exception) {
-                    invalid++;
-                    if (errors.size() < 100) errors.add("第 " + row.rowNumber() + " 行：写入失败");
-                    log.warn("报废明细行导入失败，任务={}，行={}", document.getId(), row.rowNumber(), exception);
+                    invalid += group.size();
+                    if (errors.size() < 100) errors.add("第 " + group.getFirst().rowNumber() + " 行起："
+                        + (exception instanceof IllegalArgumentException ? exception.getMessage() : "写入失败"));
+                    log.warn("报废明细单据导入失败，任务={}，行={}", document.getId(), group.getFirst().rowNumber(), exception);
                 }
                 saveProgress(document, "PROCESSING", new ScrapImportProgress(total, imported + invalid,
                     imported, unmatched, invalid, List.copyOf(errors)));

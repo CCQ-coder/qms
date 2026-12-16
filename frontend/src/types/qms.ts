@@ -33,6 +33,7 @@ export type WorkOrder = {
   boardThickness?: string
   copperThickness?: string
   warehouseStatus?: string
+  warehouseStatusLabel?: string
   releasedAt?: string
   materialInputDate?: string
   pcsLength?: number
@@ -49,6 +50,7 @@ export type WorkOrder = {
   productionNoticeNo?: string
   inputDate?: string
   singlePcsArea?: number
+  panelCount?: number
   pnlLength?: number
   pnlWidth?: number
   aBoardLength?: number
@@ -289,6 +291,7 @@ export type NonconformityDetail = {
   id: string
   lineNo: number
   workOrderNo?: string
+  customerOrderNo?: string
   internalProductNo?: string
   materialNo?: string
   workOrderInternalProductNo?: string
@@ -314,6 +317,12 @@ export type ScrapImportJob = {
   invalid: number
   errors: string[]
   createdAt: string
+}
+
+export type ScrapAnalysisMonth = {
+  month: string
+  scrapAreas: Record<string, number>
+  receiptArea: number
 }
 
 export type ManualNonconformityInput = {
@@ -500,6 +509,10 @@ export type FinishedTestDeviceSummary = {
   equipmentCode: string
   workOrderNo: string
   customerOrderNo?: string
+  customerOrderQuantity?: number
+  materialInputQuantity?: number
+  panelCount?: number
+  aBoardPanelQuantity?: number
   internalProductNo?: string
   pcbMaterialNo?: string
   totalCount: number

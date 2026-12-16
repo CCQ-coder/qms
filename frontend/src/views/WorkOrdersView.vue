@@ -35,6 +35,7 @@ const workOrderColumns = ref<Array<{ key: keyof WorkOrder; label: string; width:
   { key: 'formingMethod', label: '成型方式', width: 120 },
   { key: 'layerCount', label: '层数', width: 75 },
   { key: 'singlePcsArea', label: '单 PCS 面积', width: 115 },
+  { key: 'panelCount', label: '连片数', width: 90 },
   { key: 'materialArea', label: '总投料面积', width: 125 },
   { key: 'customerOrderQuantity', label: '订单数量', width: 105 },
   { key: 'materialInputQuantity', label: '投料数量', width: 105 },
@@ -210,7 +211,8 @@ onMounted(() => { void load() })
             <template #default="{ row }">
               <el-button v-if="column.key === 'workOrderNo'" class="work-order-detail-link" link type="primary" @click="openDetail(row)">{{ row.workOrderNo }}</el-button>
               <template v-else-if="column.key === 'materialInputDate' || column.key === 'requiredDeliveryDate'">{{ formatDate(row[column.key]) }}</template>
-              <el-tag v-else-if="column.key === 'warehouseStatus'" :type="warehouseTagType(row.warehouseStatus)" effect="plain">{{ warehouseStatusText(row.warehouseStatus) }}</el-tag>
+              <el-tag v-else-if="column.key === 'warehouseStatus'" :type="warehouseTagType(row.warehouseStatus)" effect="plain">{{ row.warehouseStatusLabel || warehouseStatusText(row.warehouseStatus) }}</el-tag>
+              <span v-else-if="column.key === 'singlePcsArea'">{{ row.singlePcsArea == null ? '—' : Number(row.singlePcsArea).toFixed(8) }}</span>
               <template v-else>{{ value(row[column.key]) }}</template>
             </template>
           </el-table-column>
@@ -232,7 +234,7 @@ onMounted(() => { void load() })
             <span>生产批次：{{ batchText(selected) }}</span>
           </div>
           <div class="work-order-detail-statuses">
-            <el-tag :type="warehouseTagType(selected.warehouseStatus)" effect="plain">{{ warehouseStatusText(selected.warehouseStatus) }}</el-tag>
+            <el-tag :type="warehouseTagType(selected.warehouseStatus)" effect="plain">{{ selected.warehouseStatusLabel || warehouseStatusText(selected.warehouseStatus) }}</el-tag>
             <el-tag :type="qualityTagType(selected.qualityStatus)" effect="light">{{ qualityStatusText(selected.qualityStatus) }}</el-tag>
             <el-tag :type="workOrderTagType(selected.status)" effect="light" title="QMS 状态">{{ workOrderStatusText(selected.status) }}</el-tag>
           </div>
@@ -254,7 +256,7 @@ onMounted(() => { void load() })
               <div class="work-order-detail-section-heading"><h3>生产执行</h3><span>生产进度、质量与入库状态</span></div>
               <el-descriptions :column="3" border>
                 <el-descriptions-item :label="processLabel(selected)">{{ value(selected.currentProcessName) }}（{{ value(selected.currentProcessCode) }}）</el-descriptions-item>
-                <el-descriptions-item label="工单状态"><el-tag :type="warehouseTagType(selected.warehouseStatus)" effect="plain">{{ warehouseStatusText(selected.warehouseStatus) }}</el-tag></el-descriptions-item>
+                <el-descriptions-item label="工单状态"><el-tag :type="warehouseTagType(selected.warehouseStatus)" effect="plain">{{ selected.warehouseStatusLabel || warehouseStatusText(selected.warehouseStatus) }}</el-tag></el-descriptions-item>
                 <el-descriptions-item label="质量状态"><el-tag :type="qualityTagType(selected.qualityStatus)" effect="light">{{ qualityStatusText(selected.qualityStatus) }}</el-tag></el-descriptions-item>
                 <el-descriptions-item label="优先级">{{ priorityText(selected.priority) }}</el-descriptions-item>
                 <el-descriptions-item label="计划投产数">{{ value(selected.plannedQuantity) }}</el-descriptions-item>
@@ -305,7 +307,7 @@ onMounted(() => { void load() })
               <el-descriptions :column="3" border>
                 <el-descriptions-item label="板材编号">{{ value(selected.materialNo) }}</el-descriptions-item><el-descriptions-item label="板材名称">{{ value(selected.materialName) }}</el-descriptions-item><el-descriptions-item label="板材规格">{{ value(selected.materialSpecification) }}</el-descriptions-item>
                 <el-descriptions-item label="标准用量">{{ value(selected.standardMaterialConsumption) }}</el-descriptions-item><el-descriptions-item label="PCS 长">{{ value(selected.pcsLength) }}</el-descriptions-item><el-descriptions-item label="PCS 宽">{{ value(selected.pcsWidth) }}</el-descriptions-item>
-                <el-descriptions-item label="单 PCS 面积">{{ value(selected.singlePcsArea) }}</el-descriptions-item><el-descriptions-item label="PNL 长">{{ value(selected.pnlLength) }}</el-descriptions-item><el-descriptions-item label="PNL 宽">{{ value(selected.pnlWidth) }}</el-descriptions-item>
+                <el-descriptions-item label="单 PCS 面积">{{ selected.singlePcsArea == null ? '—' : Number(selected.singlePcsArea).toFixed(8) }}</el-descriptions-item><el-descriptions-item label="连片数">{{ value(selected.panelCount) }}</el-descriptions-item><el-descriptions-item label="PNL 长">{{ value(selected.pnlLength) }}</el-descriptions-item><el-descriptions-item label="PNL 宽">{{ value(selected.pnlWidth) }}</el-descriptions-item>
                 <el-descriptions-item label="A 板尺寸">{{ value(selected.aBoardLength) }} × {{ value(selected.aBoardWidth) }}</el-descriptions-item><el-descriptions-item label="B 板尺寸">{{ value(selected.bBoardLength) }} × {{ value(selected.bBoardWidth) }}</el-descriptions-item>
               </el-descriptions>
             </section>

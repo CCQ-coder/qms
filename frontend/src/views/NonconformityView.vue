@@ -68,12 +68,12 @@ function canEditDetail(line?: NonconformityDetail) {
 }
 const detailEditable = computed(() => canEditDetail(selectedLine.value))
 const calculatedScrapArea = computed(() => selectedLine.value?.singlePcsArea == null || !Number.isInteger(detailForm.scrapQuantity)
-  ? '—' : Number((selectedLine.value.singlePcsArea * detailForm.scrapQuantity).toFixed(6)))
+  ? '—' : (selectedLine.value.singlePcsArea * detailForm.scrapQuantity).toFixed(4))
 type ManualLineDraft = Omit<ManualNonconformityInput['details'][number], 'layerCount' | 'singlePcsArea' | 'scrapArea'> & {
-  layerCount: string; singlePcsArea: string; scrapArea: string; displayFactoryNo?: string; displayMaterialNo?: string
+  layerCount: string; singlePcsArea: string; scrapArea: string; displayFactoryNo?: string; displayMaterialNo?: string; customerOrderNo?: string
 }
 const newDetail = (): ManualLineDraft => ({ workOrderNo: '', internalProductNo: '', materialNo: '', layerCount: '',
-  unit: 'PCS', singlePcsArea: '', scrapQuantity: 1, scrapArea: '', scrapReason: '', remark: '' })
+  unit: 'PCS', singlePcsArea: '', scrapQuantity: 1, scrapArea: '', scrapReason: '', remark: '', customerOrderNo: '' })
 const manualForm = reactive<Omit<ManualNonconformityInput, 'details'> & { details: ManualLineDraft[] }>({
   detectionDate: formatDate(new Date()), shiftName: '', processCode: '', processName: '',
   responsibleDepartment: '测试', remark: '', dispositionMethod: 'SCRAP', details: [newDetail()]
@@ -132,6 +132,7 @@ function selectProcess(code: string) {
 
 function selectManualWorkOrder(line: ManualLineDraft) {
   const order = workOrderOptions.value.find(item => item.workOrderNo === line.workOrderNo)
+  line.customerOrderNo = order?.customerOrderNo || ''
   if (editingSourceType.value === 'EXCEL') line.displayFactoryNo = order?.internalProductNo || ''
   if (!order) return
   if (editingSourceType.value !== 'EXCEL') {
@@ -139,7 +140,13 @@ function selectManualWorkOrder(line: ManualLineDraft) {
     line.materialNo = order.materialNo || line.materialNo
   }
   line.layerCount = order.layerCount == null ? line.layerCount : String(order.layerCount)
-  line.singlePcsArea = order.singlePcsArea == null ? line.singlePcsArea : String(order.singlePcsArea)
+  line.singlePcsArea = order.singlePcsArea == null ? line.singlePcsArea : Number(order.singlePcsArea).toFixed(8)
+  updateManualArea(line)
+}
+
+function updateManualArea(line: ManualLineDraft) {
+  if (line.singlePcsArea && Number.isInteger(line.scrapQuantity) && line.scrapQuantity > 0)
+    line.scrapArea = (Number(line.singlePcsArea) * line.scrapQuantity).toFixed(4)
 }
 
 function openManualDialog() {
@@ -166,11 +173,12 @@ function openEditDialog(ncr: Nonconformity) {
     dispositionMethod: ncr.dispositionMethod || 'SCRAP', batchNo: ncr.batchNo || '',
     details: ncr.details.map(line => ({
       workOrderNo: line.workOrderNo === '已删除工单' ? '' : line.workOrderNo || '',
+      customerOrderNo: line.customerOrderNo || '',
       internalProductNo: line.internalProductNo || '', materialNo: line.materialNo || '',
       displayFactoryNo: factoryNo(ncr, line) || '', displayMaterialNo: materialNo(ncr, line) || '',
       layerCount: line.layerCount == null ? '' : String(line.layerCount), unit: line.unit || 'PCS',
-      singlePcsArea: line.singlePcsArea == null ? '' : String(line.singlePcsArea),
-      scrapQuantity: line.scrapQuantity, scrapArea: line.scrapArea == null ? '' : String(line.scrapArea),
+      singlePcsArea: line.singlePcsArea == null ? '' : Number(line.singlePcsArea).toFixed(8),
+      scrapQuantity: line.scrapQuantity, scrapArea: line.scrapArea == null ? '' : Number(line.scrapArea).toFixed(4),
       scrapReason: line.scrapReason || '', remark: line.remark || ''
     }))
   })
@@ -256,7 +264,7 @@ async function createManualNcr() {
       ...manualForm,
       processCode: manualForm.processCode.trim(),
       processName: manualForm.processName.trim(),
-      details: manualForm.details.map(({ displayFactoryNo: _displayFactoryNo, displayMaterialNo, ...line }) => ({ ...line,
+      details: manualForm.details.map(({ displayFactoryNo: _displayFactoryNo, displayMaterialNo, customerOrderNo: _customerOrderNo, ...line }) => ({ ...line,
         workOrderNo: line.workOrderNo.trim(),
         ...(editingSourceType.value === 'EXCEL'
           ? excelEditIdentifiers(line.internalProductNo, displayMaterialNo || '')
@@ -397,9 +405,9 @@ onMounted(() => {
         <el-table-column label="层数" min-width="75"><template #default="scope">{{ scope.row.layerCount ?? '—' }}</template></el-table-column>
         <el-table-column prop="processName" label="工序" min-width="125" />
         <el-table-column prop="unit" label="单位" min-width="75" />
-        <el-table-column prop="singlePcsArea" label="单 PCS 面积" min-width="125"><template #default="scope">{{ scope.row.singlePcsArea ?? '—' }}</template></el-table-column>
+        <el-table-column prop="singlePcsArea" label="单 PCS 面积" min-width="145"><template #default="scope">{{ scope.row.singlePcsArea == null ? '—' : Number(scope.row.singlePcsArea).toFixed(8) }}</template></el-table-column>
         <el-table-column prop="scrapQuantity" label="报废数量" min-width="105" align="right" />
-        <el-table-column prop="scrapArea" label="报废总面积" min-width="120" align="right"><template #default="scope">{{ scope.row.scrapArea ?? '—' }}</template></el-table-column>
+        <el-table-column prop="scrapArea" label="报废总面积" min-width="120" align="right"><template #default="scope">{{ scope.row.scrapArea == null ? '—' : Number(scope.row.scrapArea).toFixed(4) }}</template></el-table-column>
         <el-table-column prop="scrapReason" label="报废原因" min-width="170" show-overflow-tooltip><template #default="scope">{{ scope.row.scrapReason || '—' }}</template></el-table-column>
         <el-table-column prop="remark" label="备注" min-width="150" show-overflow-tooltip><template #default="scope">{{ scope.row.remark || '—' }}</template></el-table-column>
         <el-table-column label="状态" min-width="100"><template #default="scope">{{ statusText(scope.row.status) }}</template></el-table-column>
@@ -410,14 +418,15 @@ onMounted(() => {
     <el-dialog v-model="detailDialog" title="不良品明细" width="min(650px, 94vw)" @closed="detailListDialog = true">
       <el-descriptions v-if="selectedLine" :column="2" border>
         <el-descriptions-item label="生产指令">{{ selectedLine.workOrderNo }}</el-descriptions-item>
+        <el-descriptions-item label="订单编号">{{ selectedLine.customerOrderNo || '—' }}</el-descriptions-item>
         <el-descriptions-item label="厂内编号">{{ factoryNo(selectedDetailNcr, selectedLine) || '—' }}</el-descriptions-item>
         <el-descriptions-item label="料号">{{ materialNo(selectedDetailNcr, selectedLine) || '—' }}</el-descriptions-item>
         <el-descriptions-item label="层数">{{ selectedLine.layerCount ?? '—' }}</el-descriptions-item>
         <el-descriptions-item label="工序">{{ selectedLine.processName }}</el-descriptions-item>
         <el-descriptions-item label="单位">{{ selectedLine.unit }}</el-descriptions-item>
-        <el-descriptions-item label="单 PCS 面积">{{ selectedLine.singlePcsArea ?? '—' }}</el-descriptions-item>
+        <el-descriptions-item label="单 PCS 面积">{{ selectedLine.singlePcsArea == null ? '—' : Number(selectedLine.singlePcsArea).toFixed(8) }}</el-descriptions-item>
         <el-descriptions-item label="报废数量"><el-input-number v-if="detailEditable" v-model="detailForm.scrapQuantity" :min="1" :precision="0" /><template v-else>{{ selectedLine.scrapQuantity }}</template></el-descriptions-item>
-        <el-descriptions-item label="报废总面积">{{ detailEditable ? calculatedScrapArea : (selectedLine.scrapArea ?? '—') }}</el-descriptions-item>
+        <el-descriptions-item label="报废总面积">{{ detailEditable ? calculatedScrapArea : (selectedLine.scrapArea == null ? '—' : Number(selectedLine.scrapArea).toFixed(4)) }}</el-descriptions-item>
         <el-descriptions-item label="报废原因" :span="2"><el-select v-if="detailEditable" v-model="detailForm.scrapReason" filterable clearable placeholder="选择报废原因" class="full-width"><el-option v-for="reason in scrapReasons" :key="reason" :label="reason" :value="reason" /></el-select><template v-else>{{ selectedLine.scrapReason || '—' }}</template></el-descriptions-item>
         <el-descriptions-item label="备注" :span="2">{{ selectedLine.remark || '—' }}</el-descriptions-item>
       </el-descriptions>
@@ -436,18 +445,19 @@ onMounted(() => {
         </div>
         <div class="item-editor-header"><strong>明细行</strong><el-button link type="primary" @click="manualForm.details.push(newDetail())">+ 添加明细</el-button></div>
         <div class="ncr-detail-editor-scroll">
-          <div class="ncr-detail-editor ncr-detail-editor-header"><span>生产指令</span><span>厂内编号{{ editingSourceType === 'EXCEL' ? '' : ' *' }}</span><span>料号{{ editingSourceType === 'EXCEL' ? ' *' : '' }}</span><span>层数</span><span>单位</span><span>单 PCS 面积</span><span>报废数量 *</span><span>报废总面积</span><span>报废原因</span><span>备注</span><span>操作</span></div>
+          <div class="ncr-detail-editor ncr-detail-editor-header"><span>生产指令</span><span>订单编号</span><span>厂内编号{{ editingSourceType === 'EXCEL' ? '' : ' *' }}</span><span>料号{{ editingSourceType === 'EXCEL' ? ' *' : '' }}</span><span>层数</span><span>单位</span><span>单 PCS 面积</span><span>报废数量 *</span><span>报废总面积</span><span>报废原因</span><span>备注</span><span>操作</span></div>
           <div v-for="(line, index) in manualForm.details" :key="index" class="ncr-detail-editor">
             <el-select v-model="line.workOrderNo" filterable remote clearable :remote-method="searchWorkOrders" placeholder="可选生产指令" @change="selectManualWorkOrder(line)"><el-option v-for="order in workOrderOptions" :key="order.id" :label="`${order.workOrderNo} · ${order.internalProductNo || '无厂内编号'}`" :value="order.workOrderNo" /></el-select>
+            <el-input :model-value="line.customerOrderNo || ''" disabled placeholder="随生产指令带入" />
             <el-input v-if="editingSourceType === 'EXCEL'" :model-value="line.displayFactoryNo" disabled placeholder="未关联生产指令" />
             <el-input v-else v-model="line.internalProductNo" placeholder="厂内编号" />
             <el-input v-if="editingSourceType === 'EXCEL'" v-model="line.displayMaterialNo" placeholder="料号" />
             <el-input v-else v-model="line.materialNo" placeholder="料号" />
             <el-input v-model="line.layerCount" type="number" min="1" step="1" placeholder="层数" />
             <el-input v-model="line.unit" placeholder="单位" />
-            <el-input v-model="line.singlePcsArea" type="number" min="0" step="any" placeholder="单 PCS 面积" />
-            <el-input-number v-model="line.scrapQuantity" :min="1" class="full-width" />
-            <el-input v-model="line.scrapArea" type="number" min="0" step="any" placeholder="自动计算" />
+            <el-input v-model="line.singlePcsArea" type="number" min="0" step="0.00000001" :disabled="!!line.workOrderNo" placeholder="单 PCS 面积" @change="updateManualArea(line)" />
+            <el-input-number v-model="line.scrapQuantity" :min="1" class="full-width" @change="updateManualArea(line)" />
+            <el-input v-model="line.scrapArea" type="number" min="0" step="0.0001" placeholder="自动计算" />
             <el-select v-model="line.scrapReason" filterable clearable placeholder="选择报废原因"><el-option v-for="reason in scrapReasons" :key="reason" :label="reason" :value="reason" /></el-select>
             <el-input v-model="line.remark" placeholder="备注" />
             <el-button link type="danger" :disabled="manualForm.details.length === 1" @click="manualForm.details.splice(index, 1)">移除</el-button>

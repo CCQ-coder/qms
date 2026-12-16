@@ -2,7 +2,7 @@ import { http } from '@/api/http'
 import { requireHttpsDeviceToken } from '@/utils/device-upload-token'
 import type {
   ApiResponse, Capa, DashboardSummary, Equipment, EquipmentAlert, EquipmentMaintenance, EquipmentMaintenanceItem, EquipmentMaintenanceTemplateItem, FinishedTestInspectionRecord, InspectionTask, ProcessInspectionRecord,
-  InspectionRule, InspectionTemplate, ManualNonconformityInput, Nonconformity, ProcessMaster, ProductMaster, QualitySummary, ScrapImportJob,
+  InspectionRule, InspectionTemplate, ManualNonconformityInput, Nonconformity, ProcessMaster, ProductMaster, QualitySummary, ScrapImportJob, ScrapAnalysisMonth,
   ScanLookup, Traceability, UserAccess, PasswordLogin, LoginTenant, TenantManagement, WorkOrder, WorkOrderPage, WorkOrderQuery, AdministrationAuditLog, AdministrationAuditLogPage, AdministrationCatalogType, AdministrationItem, EquipmentType, EquipmentQuery, EquipmentPage, EquipmentGatewayMapping, EquipmentGatewayUnmatchedMessage, EquipmentRuntimeStatus, EquipmentTelemetryRecord, EquipmentTelemetryHistoryPage, EquipmentTelemetryHistoryQuery, FlyingProbeRetryableProjectionPage, FinishedTestDeviceSummary, FinishedTestSettlement
   , MenuAccess, GatewayHostStatus, FinishedTestMonthlyAnalytics, DailyMaterialBadBoards
 } from '@/types/qms'
@@ -485,6 +485,11 @@ export const qmsApi = {
   async downloadScrapStatisticsExcel() {
     const { data } = await http.get('/api/v1/reports/scrap-statistics.xlsx', { responseType: 'blob' })
     return data as Blob
+  },
+
+  async listScrapAnalysis() {
+    const { data } = await http.get<ApiResponse<ScrapAnalysisMonth[]>>('/api/v1/reports/scrap-analysis')
+    return data.data
   },
 
   async getBatchTraceability(batchNo: string) {

@@ -37,6 +37,7 @@ class ScrapStatisticsExportServiceTest {
         order.setWorkOrderNo("WO-001");
         order.setInternalProductNo("029936");
         order.setLayerCount(4);
+        order.setCustomerOrderNo("PI10103423");
         NonconformityDetailResponse line = NonconformityDetailResponse.from(detail, order);
         when(nonconformityApplicationService.listNonconformities(null)).thenReturn(List.of(
             ncr("SCRAP", "APPROVED", line), ncr("REWORK", "OPEN", line), ncr("SCRAP", "CANCELLED", line)));
@@ -47,10 +48,10 @@ class ScrapStatisticsExportServiceTest {
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(content))) {
             var sheet = workbook.getSheet("报废统计");
             assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("报废统计");
-            String[] headers = new String[10];
-            for (int index = 0; index < 10; index++) headers[index] = sheet.getRow(1).getCell(index).getStringCellValue();
+            String[] headers = new String[12];
+            for (int index = 0; index < 12; index++) headers[index] = sheet.getRow(1).getCell(index).getStringCellValue();
             assertThat(headers).containsExactly("时间", "层数", "厂内型号", "数量", "单pcs面积", "主要问题",
-                "责任部门", "报废总面积", "报废工站", "备注");
+                "责任部门", "报废总面积", "报废工站", "备注", "单据编号", "订单编号");
             var row = sheet.getRow(2);
             assertThat(row.getCell(0).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 6, 2));
             assertThat(row.getCell(1).getNumericCellValue()).isEqualTo(4);
@@ -62,6 +63,10 @@ class ScrapStatisticsExportServiceTest {
             assertThat(row.getCell(7).getNumericCellValue()).isEqualTo(0.1656);
             assertThat(row.getCell(8).getStringCellValue()).isEqualTo("AOI");
             assertThat(row.getCell(9).getStringCellValue()).isEqualTo("客户确认");
+            assertThat(row.getCell(10).getStringCellValue()).isEqualTo("SCRAP-001");
+            assertThat(row.getCell(11).getStringCellValue()).isEqualTo("PI10103423");
+            assertThat(row.getCell(4).getCellStyle().getDataFormatString()).isEqualTo("0.00000000");
+            assertThat(row.getCell(7).getCellStyle().getDataFormatString()).isEqualTo("0.0000");
             assertThat(sheet.getLastRowNum()).isEqualTo(2);
         }
     }
@@ -69,6 +74,7 @@ class ScrapStatisticsExportServiceTest {
     private NonconformityResponse ncr(String method, String status, NonconformityDetailResponse detail) {
         Nonconformity ncr = new Nonconformity();
         ncr.setDispositionMethod(method);
+        ncr.setNcrNo("SCRAP-001");
         ncr.setStatus(status);
         ncr.setDetectionDate(LocalDate.of(2026, 6, 2));
         ncr.setResponsibleDepartment("钻孔");

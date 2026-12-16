@@ -8,6 +8,7 @@ public record NonconformityDetailResponse(
     String id,
     Integer lineNo,
     String workOrderNo,
+    String customerOrderNo,
     String internalProductNo,
     String materialNo,
     String workOrderInternalProductNo,
@@ -24,6 +25,7 @@ public record NonconformityDetailResponse(
     public static NonconformityDetailResponse from(NonconformityDetail detail, WorkOrder workOrder) {
         return new NonconformityDetailResponse(detail.getId(), detail.getLineNo(),
             workOrder == null ? (detail.getWorkOrderId() == null ? null : "已删除工单") : workOrder.getWorkOrderNo(),
+            workOrder == null ? null : workOrder.getCustomerOrderNo(),
             detail.getInternalProductNo() != null ? detail.getInternalProductNo()
                 : workOrder == null ? null : workOrder.getInternalProductNo(),
             detail.getMaterialNo() != null ? detail.getMaterialNo()
@@ -31,7 +33,9 @@ public record NonconformityDetailResponse(
             workOrder == null ? null : workOrder.getInternalProductNo(),
             detail.getLayerCount() != null ? detail.getLayerCount()
                 : workOrder == null ? null : workOrder.getLayerCount(),
-            detail.getProcessName(), detail.getUnit(), detail.getSinglePcsArea(), detail.getScrapQuantity(),
+            detail.getProcessName(), detail.getUnit(),
+            workOrder != null && workOrder.getSinglePcsArea() != null
+                ? workOrder.getSinglePcsArea() : detail.getSinglePcsArea(), detail.getScrapQuantity(),
             detail.getScrapArea(), detail.getScrapReason(), detail.getRemark(), detail.getStatus());
     }
 }

@@ -3,6 +3,7 @@ package com.pcbqms.inspection.application;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -19,17 +20,26 @@ import org.springframework.stereotype.Component;
 public class ScrapExcelImportParser {
     private static final String[] HEADERS = {"时间", "层数", "厂内型号", "数量", "单pcs面积", "主要问题",
         "责任部门", "报废总面积", "报废工站", "备注"};
+    private static final String DOCUMENT_HEADER = "单据编号";
 
     public record ScrapRow(int rowNumber, LocalDate date, int layerCount, String internalProductNo,
                            int quantity, BigDecimal singlePcsArea, String scrapReason, String department,
-                           BigDecimal scrapArea, String station, String remark) { }
+                           BigDecimal scrapArea, String station, String remark, String documentNo) {
+        public ScrapRow(int rowNumber, LocalDate date, int layerCount, String internalProductNo,
+                        int quantity, BigDecimal singlePcsArea, String scrapReason, String department,
+                        BigDecimal scrapArea, String station, String remark) {
+            this(rowNumber, date, layerCount, internalProductNo, quantity, singlePcsArea, scrapReason,
+                department, scrapArea, station, remark, null);
+        }
+    }
     public record ParseResult(List<ScrapRow> rows, List<String> errors) { }
 
     public ParseResult parse(byte[] content) {
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(content))) {
             Sheet sheet = workbook.getSheetAt(0);
             int headerIndex = isHeader(sheet.getRow(0)) ? 0 : isHeader(sheet.getRow(1)) ? 1 : -1;
-            if (headerIndex < 0) throw new IllegalArgumentException("Excel 模板列名不匹配，请使用报废明细十列模板");
+            if (headerIndex < 0) throw new IllegalArgumentException("Excel 模板列名不匹配，请使用报废明细模板");
+            boolean hasDocumentNo = DOCUMENT_HEADER.equals(text(sheet.getRow(headerIndex).getCell(HEADERS.length)));
             if (sheet.getLastRowNum() - headerIndex > 10_000) {
                 throw new IllegalArgumentException("单个 Excel 最多导入 10000 行");
             }
@@ -39,19 +49,21 @@ public class ScrapExcelImportParser {
                 Row row = sheet.getRow(index);
                 if (row == null) continue;
                 try {
-                    if (isBlank(row)) continue;
+                    if (isBlank(row, hasDocumentNo)) continue;
                     int rowNumber = index + 1;
                     LocalDate date = date(row.getCell(0));
                     int layers = positiveInteger(row.getCell(1), "层数");
                     String internalNo = required(text(row.getCell(2)), "厂内型号", 160);
                     int quantity = positiveInteger(row.getCell(3), "数量");
-                    BigDecimal area = nonnegativeDecimal(row.getCell(4), "单pcs面积");
+                    BigDecimal area = nonnegativeDecimal(row.getCell(4), "单pcs面积", 8);
                     String reason = required(text(row.getCell(5)), "主要问题", 500);
                     String department = required(text(row.getCell(6)), "责任部门", 160);
-                    BigDecimal totalArea = nonnegativeDecimal(row.getCell(7), "报废总面积");
+                    BigDecimal totalArea = nonnegativeDecimal(row.getCell(7), "报废总面积", 4);
                     String station = required(text(row.getCell(8)), "报废工站", 160);
+                    String documentNo = hasDocumentNo ? text(row.getCell(HEADERS.length)) : "";
+                    if (documentNo.length() > 80) throw new IllegalArgumentException("单据编号不得超过 80 字");
                     rows.add(new ScrapRow(rowNumber, date, layers, internalNo, quantity, area, reason,
-                        department, totalArea, station, text(row.getCell(9))));
+                        department, totalArea, station, text(row.getCell(9)), documentNo.isBlank() ? null : documentNo));
                 } catch (IllegalArgumentException exception) {
                     errors.add("第 " + (index + 1) + " 行：" + exception.getMessage());
                 }
@@ -72,8 +84,8 @@ public class ScrapExcelImportParser {
         return true;
     }
 
-    private boolean isBlank(Row row) {
-        for (int index = 0; index < HEADERS.length; index++) {
+    private boolean isBlank(Row row, boolean hasDocumentNo) {
+        for (int index = 0; index < HEADERS.length + (hasDocumentNo ? 1 : 0); index++) {
             if (!text(row.getCell(index)).isBlank()) return false;
         }
         return true;
@@ -100,12 +112,14 @@ public class ScrapExcelImportParser {
         throw new IllegalArgumentException(name + "必须是大于 0 的整数");
     }
 
-    private BigDecimal nonnegativeDecimal(Cell cell, String name) {
+    private BigDecimal nonnegativeDecimal(Cell cell, String name, int scale) {
         try {
             BigDecimal value = new BigDecimal(text(cell));
-            if (value.signum() >= 0 && value.precision() <= 18 && value.scale() <= 6) return value;
+            if (value.signum() >= 0 && value.scale() <= 8
+                && value.precision() - value.scale() <= (20 - scale))
+                return value.setScale(scale, RoundingMode.HALF_UP);
         } catch (RuntimeException ignored) { }
-        throw new IllegalArgumentException(name + "必须是最多 6 位小数的非负数");
+        throw new IllegalArgumentException(name + "必须是最多 8 位小数的非负数");
     }
 
     private String required(String value, String name, int maxLength) {

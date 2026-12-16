@@ -68,7 +68,9 @@ public record CreateWorkOrderRequest(
     BigDecimal pnlWidth,
     Integer productionNoticeOrderQuantity,
     Integer unreceivedQuantity,
-    LocalDate lastWarehouseDate
+    LocalDate lastWarehouseDate,
+    Integer panelCount,
+    String warehouseStatusLabel
 ) {
     /** Allows existing OCR/manual creation paths to omit ERP-only production instruction fields. */
     public CreateWorkOrderRequest(
@@ -97,6 +99,6 @@ public record CreateWorkOrderRequest(
             customerOrder, customerOrderNo, customerOrderQuantity, materialArea, productionNoticeArea, customerOrderArea,
             priority, processRouteVersion, miVersion, totalPanelQuantity, aBoardPanelQuantity, bBoardPanelQuantity,
             panelizationNo, estimatedYieldRate, plannedMaterialIssueQuantity,
-            null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null);
     }
 }

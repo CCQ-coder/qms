@@ -6,14 +6,16 @@ import { formatDate, formatDateTime, statusText } from '@/utils/display-text'
 import { factoryNo, materialNo } from './nonconformityDetailDisplay'
 import type { Nonconformity, NonconformityDetail, WorkOrder } from '@/types/qms'
 import ScrapImportPanel from './ScrapImportPanel.vue'
+import ScrapAnalysisPanel from './ScrapAnalysisPanel.vue'
 
 const loading = ref(false)
 const exporting = ref(false)
+const analysisVersion = ref(0)
 const nonconformities = ref<Nonconformity[]>([])
 const rows = computed(() => nonconformities.value.flatMap((ncr) =>
   ncr.details.map((detail) => ({ ncr, detail }))))
 const filters = reactive({ ncrNo: '', dateRange: [] as string[], process: '', department: '',
-  workOrderNo: '', internalNo: '', materialNo: '' })
+  workOrderNo: '', customerOrderNo: '', internalNo: '', materialNo: '' })
 const appliedFilters = ref({ ...filters, dateRange: [] as string[] })
 const filteredRows = computed(() => rows.value.filter(({ ncr, detail }) => {
   const filter = appliedFilters.value
@@ -22,6 +24,7 @@ const filteredRows = computed(() => rows.value.filter(({ ncr, detail }) => {
     && (!filter.process || (ncr.processName ?? '').includes(filter.process) || (detail.processName ?? '').includes(filter.process))
     && (!filter.department || (ncr.responsibleDepartment ?? '').includes(filter.department))
     && (!filter.workOrderNo || (detail.workOrderNo ?? '').includes(filter.workOrderNo))
+    && (!filter.customerOrderNo || (detail.customerOrderNo ?? '').toLowerCase().includes(filter.customerOrderNo.toLowerCase()))
     && (!filter.internalNo || (factoryNo(ncr, detail) ?? '').toLowerCase().includes(filter.internalNo.toLowerCase()))
     && (!filter.materialNo || (materialNo(ncr, detail) ?? '').toLowerCase().includes(filter.materialNo.toLowerCase()))
 }))
@@ -34,7 +37,7 @@ const bindingLoading = ref(false)
 const bindingSaving = ref(false)
 
 function resetFilters() {
-  Object.assign(filters, { ncrNo: '', dateRange: [], process: '', department: '', workOrderNo: '', internalNo: '', materialNo: '' })
+  Object.assign(filters, { ncrNo: '', dateRange: [], process: '', department: '', workOrderNo: '', customerOrderNo: '', internalNo: '', materialNo: '' })
   appliedFilters.value = { ...filters, dateRange: [] }
 }
 
@@ -86,6 +89,7 @@ async function load() {
   loading.value = true
   try {
     nonconformities.value = await qmsApi.listNonconformities()
+    analysisVersion.value++
   } catch {
     ElMessage.error('不良品明细读取失败')
   } finally {
@@ -122,6 +126,7 @@ onMounted(() => { void load() })
       <el-input v-model="filters.process" clearable placeholder="检验工序" aria-label="检验工序" />
       <el-input v-model="filters.department" clearable placeholder="责任部门" aria-label="责任部门" />
       <el-input v-model="filters.workOrderNo" clearable placeholder="生产指令" aria-label="生产指令" />
+      <el-input v-model="filters.customerOrderNo" clearable placeholder="订单编号" aria-label="订单编号" />
       <el-input v-model="filters.internalNo" clearable placeholder="厂内编号" aria-label="厂内编号" />
       <el-input v-model="filters.materialNo" clearable placeholder="料号" aria-label="料号" />
       <div class="ncr-details-filter-actions"><el-button type="primary" @click="appliedFilters = { ...filters, dateRange: [...filters.dateRange] }">查询</el-button><el-button @click="resetFilters">重置</el-button></div>
@@ -134,13 +139,14 @@ onMounted(() => { void load() })
       <el-table-column label="责任部门" min-width="130"><template #default="{ row }">{{ row.ncr.responsibleDepartment || '—' }}</template></el-table-column>
       <el-table-column label="处置方式" min-width="105"><template #default="{ row }">{{ dispositionText(row.ncr.dispositionMethod) }}</template></el-table-column>
       <el-table-column label="生产指令" min-width="150"><template #default="{ row }">{{ row.detail.workOrderNo || '待关联' }}</template></el-table-column>
+      <el-table-column label="订单编号" min-width="150"><template #default="{ row }">{{ row.detail.customerOrderNo || '—' }}</template></el-table-column>
       <el-table-column label="厂内编号" min-width="165"><template #default="{ row }">{{ factoryNo(row.ncr, row.detail) || '—' }}</template></el-table-column>
       <el-table-column label="料号" min-width="125"><template #default="{ row }">{{ materialNo(row.ncr, row.detail) || '—' }}</template></el-table-column>
       <el-table-column label="层数" min-width="75"><template #default="{ row }">{{ row.detail.layerCount ?? '—' }}</template></el-table-column>
       <el-table-column label="单位" min-width="75"><template #default="{ row }">{{ row.detail.unit }}</template></el-table-column>
-      <el-table-column label="单 PCS 面积" min-width="125" align="right"><template #default="{ row }">{{ row.detail.singlePcsArea ?? '—' }}</template></el-table-column>
+      <el-table-column label="单 PCS 面积" min-width="145" align="right"><template #default="{ row }">{{ row.detail.singlePcsArea == null ? '—' : Number(row.detail.singlePcsArea).toFixed(8) }}</template></el-table-column>
       <el-table-column label="报废数量" min-width="105" align="right"><template #default="{ row }">{{ row.detail.scrapQuantity }}</template></el-table-column>
-      <el-table-column label="报废总面积" min-width="125" align="right"><template #default="{ row }">{{ row.detail.scrapArea ?? '—' }}</template></el-table-column>
+      <el-table-column label="报废总面积" min-width="125" align="right"><template #default="{ row }">{{ row.detail.scrapArea == null ? '—' : Number(row.detail.scrapArea).toFixed(4) }}</template></el-table-column>
       <el-table-column label="报废原因" min-width="170" show-overflow-tooltip><template #default="{ row }">{{ row.detail.scrapReason || '—' }}</template></el-table-column>
       <el-table-column label="明细备注" min-width="150" show-overflow-tooltip><template #default="{ row }">{{ row.detail.remark || '—' }}</template></el-table-column>
       <el-table-column label="单据备注" min-width="150" show-overflow-tooltip><template #default="{ row }">{{ row.ncr.remark || '—' }}</template></el-table-column>
@@ -152,6 +158,7 @@ onMounted(() => { void load() })
       <el-table-column label="操作" width="110" fixed="right"><template #default="{ row }"><el-button v-if="row.ncr.sourceType === 'EXCEL' && !row.detail.workOrderNo" link type="primary" @click="openBinding(row.ncr, row.detail)">手工关联</el-button></template></el-table-column>
     </paged-table>
   </el-card>
+  <ScrapAnalysisPanel :key="analysisVersion" />
   <el-dialog v-model="bindingDialog" title="手工关联生产指令" width="min(760px, 94vw)">
     <p v-if="bindingRow">{{ bindingRow.ncr.ncrNo }} · 厂内编号 {{ bindingRow.detail.internalProductNo }} · Excel 时间 {{ formatDate(bindingRow.ncr.detectionDate) }}</p>
     <div class="task-queue-actions"><el-input v-model="bindingKeyword" clearable placeholder="搜索厂内编号或生产指令" @keyup.enter="searchBindingOrders" /><el-button :loading="bindingLoading" @click="searchBindingOrders">查询工单</el-button></div>

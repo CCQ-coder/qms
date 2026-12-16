@@ -10,7 +10,7 @@ import { clampPage, paginateRows } from '@/utils/pagination'
 import { formatHostCapacity, formatHostUptime } from '@/utils/host-status'
 import { createClientRequestId, listInspectionDrafts, removeInspectionDraft, saveInspectionDraft, type OfflineInspectionDraft, type OfflineInspectionPayload } from '@/offline/inspectionDraftStore'
 import { deriveInspectionMonitorStatus, inspectionDeviceOnline, monitorStatusLabel } from './inspectionMonitorStatus'
-import { flyingProbePassRate, useTelemetryHistory } from './useTelemetryHistory'
+import { useTelemetryHistory } from './useTelemetryHistory'
 import { groupFinishedTestSummary, type SummaryDimension } from './finishedTestSummary'
 import type { Equipment, EquipmentRuntimeStatus, EquipmentTelemetryRecord, FlyingProbeRetryableProjection, GatewayHostStatus, FinishedTestDeviceSummary, FinishedTestSettlement, InspectionTask, InspectionTemplate, WorkOrder } from '@/types/qms'
 
@@ -133,6 +133,7 @@ const deviceSummary = ref<FinishedTestDeviceSummary[]>([])
 const settlements = ref<FinishedTestSettlement[]>([])
 const summaryDateRange = ref<string[]>([])
 const summaryWorkOrder = ref('')
+const summaryCustomerOrder = ref('')
 const summaryPcbMaterial = ref('')
 const summaryDimension = ref<SummaryDimension>('workOrderNo')
 const selectedDeviceId = ref('')
@@ -199,9 +200,11 @@ const fqcPassRate = computed(() => fqcTotal.value ? (fqcPass.value / fqcTotal.va
 const filteredDeviceSummary = computed(() => deviceSummary.value.filter((row) => {
   const [from, to] = summaryDateRange.value ?? []
   const workOrder = summaryWorkOrder.value.trim().toLowerCase()
+  const customerOrder = summaryCustomerOrder.value.trim().toLowerCase()
   const material = summaryPcbMaterial.value.trim().toLowerCase()
   return (!from || row.inspectionDate >= from) && (!to || row.inspectionDate <= to)
     && (!workOrder || row.workOrderNo.toLowerCase().includes(workOrder))
+    && (!customerOrder || (row.customerOrderNo ?? '').toLowerCase().includes(customerOrder))
     && (!material || (row.pcbMaterialNo ?? '').toLowerCase().includes(material))
 }))
 const groupedDeviceSummary = computed(() => groupFinishedTestSummary(filteredDeviceSummary.value, summaryDimension.value))
@@ -220,11 +223,12 @@ const filteredSummaryTotals = computed(() => filteredDeviceSummary.value.reduce(
   good: totals.good + row.goodCount,
   bad: totals.bad + row.badCount
 }), { tested: 0, good: 0, bad: 0 }))
-const summaryFilterKey = computed(() => JSON.stringify([summaryDimension.value, summaryDateRange.value, summaryWorkOrder.value, summaryPcbMaterial.value]))
+const summaryFilterKey = computed(() => JSON.stringify([summaryDimension.value, summaryDateRange.value, summaryWorkOrder.value, summaryCustomerOrder.value, summaryPcbMaterial.value]))
 
 function resetSummaryFilters() {
   summaryDateRange.value = []
   summaryWorkOrder.value = ''
+  summaryCustomerOrder.value = ''
   summaryPcbMaterial.value = ''
 }
 const internalNo = (record: EquipmentTelemetryRecord) => record.internalProductNo
@@ -1076,7 +1080,6 @@ onBeforeUnmount(() => {
             <el-table-column label="检测总数" min-width="105" align="right"><template #default="scope">{{ scope.row.machiningCount ?? '—' }}</template></el-table-column>
             <el-table-column label="好板" min-width="100" align="right"><template #default="scope"><span class="good-text">{{ scope.row.goodBoardCount ?? '—' }}</span></template></el-table-column>
             <el-table-column label="坏板" min-width="100" align="right"><template #default="scope"><span class="bad-text">{{ scope.row.badBoardCount ?? '—' }}</span></template></el-table-column>
-            <el-table-column label="实时合格率" min-width="120" align="right"><template #default="scope">{{ flyingProbePassRate(scope.row) }}</template></el-table-column>
             <el-table-column label="处理状态" width="200">
               <template #default="scope">
                 <el-tooltip :content="scope.row.fqcProjectionReason || ''" :disabled="!scope.row.fqcProjectionReason" placement="top">
@@ -1140,7 +1143,6 @@ onBeforeUnmount(() => {
             <el-table-column label="累计已测板数" width="120" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.panelsTested ?? '—' }}</template></el-table-column>
             <el-table-column label="累计好板数" width="120" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.panelsTested != null && scope.row.zhongboTestReport?.errorTested != null ? Math.max(0, scope.row.zhongboTestReport.panelsTested - scope.row.zhongboTestReport.errorTested) : '—' }}</template></el-table-column>
             <el-table-column label="累计错误板数" width="120" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.errorTested ?? '—' }}</template></el-table-column>
-            <el-table-column label="合格率(%)" width="115" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.panelsTested > 0 && scope.row.zhongboTestReport?.errorTested != null ? `${((scope.row.zhongboTestReport.panelsTested - scope.row.zhongboTestReport.errorTested) / scope.row.zhongboTestReport.panelsTested * 100).toFixed(2)}%` : '—' }}</template></el-table-column>
             <el-table-column label="测试总点数" width="115" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.totalPoints ?? '—' }}</template></el-table-column>
             <el-table-column label="开路数" width="95" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.openErrors ?? '—' }}</template></el-table-column>
             <el-table-column label="短路数" width="95" align="right"><template #default="scope">{{ scope.row.zhongboTestReport?.shortErrors ?? '—' }}</template></el-table-column>
@@ -1218,14 +1220,19 @@ onBeforeUnmount(() => {
         <span>检测日期</span>
         <el-date-picker v-model="summaryDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" clearable />
         <el-input v-model="summaryWorkOrder" clearable placeholder="筛选生产指令" aria-label="筛选生产指令" />
+        <el-input v-model="summaryCustomerOrder" clearable placeholder="筛选订单编号" aria-label="筛选订单编号" />
         <el-input v-model="summaryPcbMaterial" clearable placeholder="筛选 PCB 料号" aria-label="筛选 PCB 料号" />
         <el-button @click="resetSummaryFilters">重置</el-button>
       </div>
       <paged-table v-if="!summaryError" :key="summaryFilterKey" :data="groupedDeviceSummary" empty-text="当前筛选条件下暂无设备检测记录">
         <el-table-column v-if="summaryDimension === 'dateEquipmentOrder'" prop="inspectionDate" label="检测日期" min-width="140" />
         <el-table-column v-if="summaryDimension === 'dateEquipmentOrder'" prop="equipmentCode" label="设备编号" min-width="135" />
-        <el-table-column v-if="summaryDimension !== 'internalProductNo'" prop="workOrderNo" label="生产指令" min-width="150" />
         <el-table-column v-if="summaryDimension !== 'internalProductNo'" prop="customerOrderNo" label="订单编号" min-width="160" show-overflow-tooltip><template #default="scope">{{ scope.row.customerOrderNo || '—' }}</template></el-table-column>
+        <el-table-column v-if="summaryDimension !== 'internalProductNo'" prop="workOrderNo" label="生产指令" min-width="150" />
+        <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="customerOrderQuantity" label="订单数量" min-width="105" align="right" />
+        <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="materialInputQuantity" label="投料数量" min-width="105" align="right" />
+        <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="panelCount" label="连片数" min-width="90" align="right" />
+        <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="aBoardPanelQuantity" label="A 板总 PNL" min-width="115" align="right" />
         <el-table-column prop="internalProductNo" label="厂内编号" min-width="160" />
         <el-table-column v-if="summaryDimension !== 'internalProductNo'" prop="pcbMaterialNo" label="料号" min-width="165" show-overflow-tooltip><template #default="scope">{{ scope.row.pcbMaterialNo || '—' }}</template></el-table-column>
         <el-table-column prop="totalCount" label="检测总数" min-width="130" align="right" />

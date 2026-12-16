@@ -25,15 +25,15 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class ScrapStatisticsExportService {
     private static final String[] HEADERS = {"时间", "层数", "厂内型号", "数量", "单pcs面积", "主要问题",
-        "责任部门", "报废总面积", "报废工站", "备注"};
-    private static final int[] COLUMN_WIDTHS = {14, 8, 20, 10, 14, 24, 16, 16, 14, 24};
+        "责任部门", "报废总面积", "报废工站", "备注", "单据编号", "订单编号"};
+    private static final int[] COLUMN_WIDTHS = {14, 8, 20, 10, 18, 24, 16, 16, 14, 24, 20, 20};
 
     private final NonconformityApplicationService nonconformityApplicationService;
 
     public byte[] templateExcel() {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             Row header = workbook.createSheet("报废明细").createRow(0);
-            for (int index = 0; index < HEADERS.length; index++) header.createCell(index).setCellValue(HEADERS[index]);
+            for (int index = 0; index < HEADERS.length - 1; index++) header.createCell(index).setCellValue(HEADERS[index]);
             workbook.write(output);
             return output.toByteArray();
         } catch (IOException exception) {
@@ -68,9 +68,12 @@ public class ScrapStatisticsExportService {
             CellStyle dateStyle = workbook.createCellStyle();
             dateStyle.cloneStyleFrom(bodyStyle);
             dateStyle.setDataFormat(workbook.createDataFormat().getFormat("yyyy-m-d"));
-            CellStyle areaStyle = workbook.createCellStyle();
-            areaStyle.cloneStyleFrom(bodyStyle);
-            areaStyle.setDataFormat(workbook.createDataFormat().getFormat("0.######"));
+            CellStyle unitAreaStyle = workbook.createCellStyle();
+            unitAreaStyle.cloneStyleFrom(bodyStyle);
+            unitAreaStyle.setDataFormat(workbook.createDataFormat().getFormat("0.00000000"));
+            CellStyle scrapAreaStyle = workbook.createCellStyle();
+            scrapAreaStyle.cloneStyleFrom(bodyStyle);
+            scrapAreaStyle.setDataFormat(workbook.createDataFormat().getFormat("0.0000"));
 
             Row title = sheet.createRow(0);
             title.setHeightInPoints(28);
@@ -102,13 +105,15 @@ public class ScrapStatisticsExportService {
                     row.getCell(2).setCellValue(value(detail.internalProductNo()));
                     if (detail.scrapQuantity() != null) row.getCell(3).setCellValue(detail.scrapQuantity());
                     if (detail.singlePcsArea() != null) row.getCell(4).setCellValue(detail.singlePcsArea().doubleValue());
-                    row.getCell(4).setCellStyle(areaStyle);
+                    row.getCell(4).setCellStyle(unitAreaStyle);
                     row.getCell(5).setCellValue(value(detail.scrapReason()));
                     row.getCell(6).setCellValue(value(ncr.responsibleDepartment()));
                     if (detail.scrapArea() != null) row.getCell(7).setCellValue(detail.scrapArea().doubleValue());
-                    row.getCell(7).setCellStyle(areaStyle);
+                    row.getCell(7).setCellStyle(scrapAreaStyle);
                     row.getCell(8).setCellValue(value(detail.processName()));
                     row.getCell(9).setCellValue(value(StringUtils.hasText(detail.remark()) ? detail.remark() : ncr.remark()));
+                    row.getCell(10).setCellValue(value(ncr.ncrNo()));
+                    row.getCell(11).setCellValue(value(detail.customerOrderNo()));
                 }
             }
             sheet.createFreezePane(0, 2);
