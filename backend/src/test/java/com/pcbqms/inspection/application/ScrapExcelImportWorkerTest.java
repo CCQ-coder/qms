@@ -65,13 +65,11 @@ class ScrapExcelImportWorkerTest {
         when(storage.resolve(document.getStoragePath())).thenReturn(file);
         when(parser.parse(any(byte[].class))).thenReturn(new ScrapExcelImportParser.ParseResult(List.of(row), List.of()));
         when(workOrderMapper.selectList(any())).thenReturn(List.of());
-        when(nonconformityService.createImportedScrapRow(eq("document-1"), eq("importer"), eq(row), eq(null)))
-            .thenReturn(true);
-
         new ScrapExcelImportWorker(jdbcTemplate, documentMapper, storage, parser, workOrderMapper,
             nonconformityService, new ObjectMapper()).run();
 
-        verify(nonconformityService).createImportedScrapRow("document-1", "importer", row, null);
+        verify(nonconformityService).createImportedScrapRows("document-1", "importer", List.of(row),
+            java.util.Collections.singletonList(null));
         assertThat(document.getStatus()).isEqualTo("COMPLETED");
         ScrapImportProgress progress = new ObjectMapper().readValue(document.getExtractedPayloadJson(), ScrapImportProgress.class);
         assertThat(progress.total()).isEqualTo(1);
