@@ -4,13 +4,12 @@ import { ElMessage } from 'element-plus'
 import { qmsApi } from '@/api/qms'
 import { formatDate, formatDateTime, statusText } from '@/utils/display-text'
 import { factoryNo, materialNo } from './nonconformityDetailDisplay'
+import { buildScrapSummaryRows } from './scrapSummary'
 import type { Nonconformity, NonconformityDetail, WorkOrder } from '@/types/qms'
 import ScrapImportPanel from './ScrapImportPanel.vue'
-import ScrapAnalysisPanel from './ScrapAnalysisPanel.vue'
 
 const loading = ref(false)
 const exporting = ref(false)
-const analysisVersion = ref(0)
 const nonconformities = ref<Nonconformity[]>([])
 const rows = computed(() => nonconformities.value.flatMap((ncr) =>
   ncr.details.map((detail) => ({ ncr, detail }))))
@@ -28,6 +27,7 @@ const filteredRows = computed(() => rows.value.filter(({ ncr, detail }) => {
     && (!filter.internalNo || (factoryNo(ncr, detail) ?? '').toLowerCase().includes(filter.internalNo.toLowerCase()))
     && (!filter.materialNo || (materialNo(ncr, detail) ?? '').toLowerCase().includes(filter.materialNo.toLowerCase()))
 }))
+const summaryRows = computed(() => buildScrapSummaryRows(filteredRows.value))
 const bindingDialog = ref(false)
 const bindingRow = ref<{ ncr: Nonconformity; detail: NonconformityDetail }>()
 const bindingKeyword = ref('')
@@ -89,7 +89,6 @@ async function load() {
   loading.value = true
   try {
     nonconformities.value = await qmsApi.listNonconformities()
-    analysisVersion.value++
   } catch {
     ElMessage.error('不良品明细读取失败')
   } finally {
@@ -158,7 +157,15 @@ onMounted(() => { void load() })
       <el-table-column label="操作" width="110" fixed="right"><template #default="{ row }"><el-button v-if="row.ncr.sourceType === 'EXCEL' && !row.detail.workOrderNo" link type="primary" @click="openBinding(row.ncr, row.detail)">手工关联</el-button></template></el-table-column>
     </paged-table>
   </el-card>
-  <ScrapAnalysisPanel :key="analysisVersion" />
+  <el-card shadow="never" class="content-card" style="margin-top: 16px">
+    <template #header><div class="card-header"><span>报废汇总表</span><span class="helper-text">按订单编号和厂内编号汇总当前查询结果</span></div></template>
+    <paged-table :key="JSON.stringify(appliedFilters)" v-loading="loading" :data="summaryRows" empty-text="暂无报废明细" border>
+      <el-table-column prop="customerOrderNo" label="订单编号" min-width="180"><template #default="{ row }">{{ row.customerOrderNo || '—' }}</template></el-table-column>
+      <el-table-column prop="internalProductNo" label="厂内编号" min-width="180"><template #default="{ row }">{{ row.internalProductNo || '—' }}</template></el-table-column>
+      <el-table-column prop="scrapQuantity" label="报废数量" min-width="140" align="right" />
+      <el-table-column label="报废面积 (m²)" min-width="160" align="right"><template #default="{ row }">{{ row.scrapArea.toFixed(4) }}</template></el-table-column>
+    </paged-table>
+  </el-card>
   <el-dialog v-model="bindingDialog" title="手工关联生产指令" width="min(760px, 94vw)">
     <p v-if="bindingRow">{{ bindingRow.ncr.ncrNo }} · 厂内编号 {{ bindingRow.detail.internalProductNo }} · Excel 时间 {{ formatDate(bindingRow.ncr.detectionDate) }}</p>
     <div class="task-queue-actions"><el-input v-model="bindingKeyword" clearable placeholder="搜索厂内编号或生产指令" @keyup.enter="searchBindingOrders" /><el-button :loading="bindingLoading" @click="searchBindingOrders">查询工单</el-button></div>

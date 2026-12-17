@@ -531,6 +531,8 @@ class NonconformityApplicationServiceTest {
         order.setId("order-1");
         order.setInternalProductNo("02PT43605A01");
         order.setMaterialNo("FR-4");
+        order.setCustomerOrderNo("PI-1");
+        order.setSinglePcsArea(new BigDecimal("0.01038000"));
         when(inspectionAccessScopeService.currentAccess()).thenReturn(
             new InspectionAccessScopeService.InspectionAccess("admin", "TENANT_ADMIN", true, Set.of()));
         when(nonconformityMapper.selectList(any())).thenReturn(List.of(ncr));
@@ -540,8 +542,14 @@ class NonconformityApplicationServiceTest {
         var line = service().listNonconformities(null).getFirst().details().getFirst();
 
         assertThat(line.internalProductNo()).isEqualTo("43605");
+        assertThat(line.customerOrderNo()).isEqualTo("PI-1");
+        assertThat(line.singlePcsArea()).isEqualByComparingTo("0.01038000");
         assertThat(new ObjectMapper().valueToTree(line).path("workOrderInternalProductNo").asText())
             .isEqualTo("02PT43605A01");
+        verify(workOrderMapper).selectList(org.mockito.ArgumentMatchers.argThat(wrapper ->
+            wrapper instanceof com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?> query
+                && query.getSqlSelect().contains("customer_order_no")
+                && query.getSqlSelect().contains("single_pcs_area")));
     }
 
     @Test

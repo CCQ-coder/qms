@@ -319,12 +319,6 @@ export type ScrapImportJob = {
   createdAt: string
 }
 
-export type ScrapAnalysisMonth = {
-  month: string
-  scrapAreas: Record<string, number>
-  receiptArea: number
-}
-
 export type ManualNonconformityInput = {
   detectionDate: string
   shiftName?: string

@@ -317,7 +317,7 @@ public class NonconformityApplicationService {
         Map<String, WorkOrder> ordersById = new HashMap<>();
         if (!orderIds.isEmpty()) {
             for (WorkOrder order : workOrderMapper.selectList(Wrappers.query(WorkOrder.class)
-                .select("id", "work_order_no", "internal_product_no", "material_no", "layer_count")
+                .select("id", "work_order_no", "customer_order_no", "internal_product_no", "material_no", "layer_count", "single_pcs_area")
                 .eq("tenant_code", tenantCode).in("id", orderIds))) {
                 ordersById.put(order.getId(), order);
             }

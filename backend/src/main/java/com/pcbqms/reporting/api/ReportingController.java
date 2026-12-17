@@ -3,7 +3,6 @@ package com.pcbqms.reporting.api;
 import com.pcbqms.common.api.ApiResponse;
 import com.pcbqms.reporting.application.ReportingApplicationService;
 import com.pcbqms.reporting.application.ScrapStatisticsExportService;
-import com.pcbqms.reporting.application.ScrapAnalysisService;
 import lombok.RequiredArgsConstructor;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -23,13 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReportingController {
     private final ReportingApplicationService reportingApplicationService;
     private final ScrapStatisticsExportService scrapStatisticsExportService;
-    private final ScrapAnalysisService scrapAnalysisService;
-
-    @GetMapping("/scrap-analysis")
-    public ApiResponse<java.util.List<ScrapAnalysisService.Month>> scrapAnalysis() {
-        return ApiResponse.of(scrapAnalysisService.monthly());
-    }
-
     @GetMapping("/quality-summary")
     public ApiResponse<QualitySummaryResponse> qualitySummary(
         @RequestParam(required = false) LocalDate from,
