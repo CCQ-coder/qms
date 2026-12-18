@@ -58,6 +58,7 @@ public class AdministrationApplicationService {
         new MenuDefinition("ANALYTICS", "可视化报表分析", "TRACE", 33),
         new MenuDefinition("EQUIPMENT_FINISHED_TEST_SUMMARY", "成品测试汇总表", "TRACE", 34),
         new MenuDefinition("NONCONFORMITY_DETAILS", "不良品明细表", "TRACE", 35),
+        new MenuDefinition("SCRAP_SUMMARY", "报废汇总表", "TRACE", 36),
         new MenuDefinition("EQUIPMENT", "设备管理", null, 40),
         new MenuDefinition("EQUIPMENT_LEDGER", "设备台账", "EQUIPMENT", 41),
         new MenuDefinition("EQUIPMENT_INSPECTION", "点检管理", "EQUIPMENT", 42),

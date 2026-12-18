@@ -129,6 +129,7 @@ onUnmounted(() => {
           <el-menu-item v-if="isMenuVisible('ANALYTICS')" index="/analytics"><span>{{ menuLabel('ANALYTICS') }}</span></el-menu-item>
           <el-menu-item v-if="isMenuVisible('EQUIPMENT_FINISHED_TEST_SUMMARY')" index="/equipment/finished-test-summary"><span>{{ menuLabel('EQUIPMENT_FINISHED_TEST_SUMMARY') }}</span></el-menu-item>
           <el-menu-item v-if="isMenuVisible('NONCONFORMITY_DETAILS')" index="/nonconformities/details"><span>{{ menuLabel('NONCONFORMITY_DETAILS') }}</span></el-menu-item>
+          <el-menu-item v-if="isMenuVisible('SCRAP_SUMMARY')" index="/reports/scrap-summary"><span>{{ menuLabel('SCRAP_SUMMARY') }}</span></el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu v-if="isMenuGroupVisible('EQUIPMENT')" index="equipment">

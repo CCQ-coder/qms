@@ -120,6 +120,12 @@ class AdministrationApplicationServiceTest {
             .findFirst()
             .orElseThrow();
         assertThat(detailMenu.getParentCode()).isEqualTo("TRACE");
+        AdministrationItem scrapSummaryMenu = itemCaptor.getAllValues().stream()
+            .filter(item -> "SCRAP_SUMMARY".equals(item.getItemCode()))
+            .findFirst()
+            .orElseThrow();
+        assertThat(scrapSummaryMenu.getParentCode()).isEqualTo("TRACE");
+        assertThat(scrapSummaryMenu.getSortOrder()).isEqualTo(36);
     }
 
     @Test
