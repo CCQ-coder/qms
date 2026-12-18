@@ -234,7 +234,10 @@ export const qmsApi = {
   },
 
   async listNonconformities(status?: string) {
-    const { data } = await http.get<ApiResponse<Nonconformity[]>>('/api/v1/nonconformities', { params: { status } })
+    const { data } = await http.get<ApiResponse<Nonconformity[]>>('/api/v1/nonconformities', {
+      params: { status },
+      timeout: 60_000
+    })
     return data.data
   },
 
