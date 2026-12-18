@@ -1,11 +1,27 @@
+SET @gy_has_panel_count = (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'qms_work_order' AND column_name = 'panel_count');
+SET @gy_add_panel_count = IF(@gy_has_panel_count = 0,
+    'ALTER TABLE qms_work_order ADD COLUMN panel_count INT NULL',
+    'SELECT 1');
+PREPARE gy_panel_stmt FROM @gy_add_panel_count;
+EXECUTE gy_panel_stmt;
+DEALLOCATE PREPARE gy_panel_stmt;
+
+SET @gy_has_warehouse_status_label = (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'qms_work_order' AND column_name = 'warehouse_status_label');
+SET @gy_add_warehouse_status_label = IF(@gy_has_warehouse_status_label = 0,
+    'ALTER TABLE qms_work_order ADD COLUMN warehouse_status_label VARCHAR(80) NULL',
+    'SELECT 1');
+PREPARE gy_warehouse_stmt FROM @gy_add_warehouse_status_label;
+EXECUTE gy_warehouse_stmt;
+DEALLOCATE PREPARE gy_warehouse_stmt;
+
 ALTER TABLE qms_work_order
-    ADD COLUMN panel_count INT NULL,
-    ADD COLUMN warehouse_status_label VARCHAR(80) NULL,
     MODIFY COLUMN single_pcs_area DECIMAL(20, 8) NULL;
 
 ALTER TABLE qms_nonconformity_detail
     MODIFY COLUMN single_pcs_area DECIMAL(20, 8) NULL,
-    MODIFY COLUMN scrap_area DECIMAL(20, 4) NULL;
+    MODIFY COLUMN scrap_area DECIMAL(20, 8) NULL;
 
 SET @gy_has_array_count = (SELECT COUNT(*) FROM information_schema.columns
     WHERE table_schema = DATABASE() AND table_name = 'qms_work_order' AND column_name = 'erp_array_count');
@@ -36,6 +52,6 @@ DEALLOCATE PREPARE gy_status_stmt;
 
 UPDATE qms_nonconformity_detail detail
 JOIN qms_work_order work_order ON work_order.id = detail.work_order_id
-    AND work_order.tenant_code = detail.tenant_code
+    AND work_order.tenant_code COLLATE utf8mb4_0900_ai_ci = detail.tenant_code COLLATE utf8mb4_0900_ai_ci
 SET detail.single_pcs_area = work_order.single_pcs_area
 WHERE work_order.single_pcs_area IS NOT NULL;
