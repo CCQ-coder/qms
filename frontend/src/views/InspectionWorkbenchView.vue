@@ -1233,6 +1233,7 @@ onBeforeUnmount(() => {
         <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="materialInputQuantity" label="投料数量" min-width="105" align="right" />
         <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="panelCount" label="连片数" min-width="90" align="right" />
         <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="aBoardPanelQuantity" label="A 板总 PNL" min-width="115" align="right" />
+        <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="bBoardPanelQuantity" label="B 板总 PNL" min-width="115" align="right" />
         <el-table-column prop="internalProductNo" label="厂内编号" min-width="160" />
         <el-table-column v-if="summaryDimension !== 'internalProductNo'" prop="pcbMaterialNo" label="料号" min-width="165" show-overflow-tooltip><template #default="scope">{{ scope.row.pcbMaterialNo || '—' }}</template></el-table-column>
         <el-table-column prop="totalCount" label="检测总数" min-width="130" align="right" />

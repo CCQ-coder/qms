@@ -41,12 +41,12 @@ public class FinishedTestDeviceSummaryService {
                                 String customerOrderNo, String internalProductNo, String pcbMaterialNo,
                                 long totalCount, long goodCount, long badCount, double passRate,
                                 Integer customerOrderQuantity, Integer materialInputQuantity,
-                                Integer panelCount, Integer aBoardPanelQuantity) {
+                                Integer panelCount, Integer aBoardPanelQuantity, Integer bBoardPanelQuantity) {
         public DeviceSummary(LocalDate inspectionDate, String equipmentCode, String workOrderNo,
                              String customerOrderNo, String internalProductNo, String pcbMaterialNo,
                              long totalCount, long goodCount, long badCount, double passRate) {
             this(inspectionDate, equipmentCode, workOrderNo, customerOrderNo, internalProductNo,
-                pcbMaterialNo, totalCount, goodCount, badCount, passRate, null, null, null, null);
+                pcbMaterialNo, totalCount, goodCount, badCount, passRate, null, null, null, null, null);
         }
     }
     public record SettlementCandidate(String materialKey, String workOrderNo, String internalProductNo,
@@ -295,7 +295,9 @@ public class FinishedTestDeviceSummaryService {
     private List<WorkOrder> workOrders() {
         return workOrderMapper.selectList(Wrappers.query(WorkOrder.class)
             .eq("tenant_code", TenantContext.tenantCode())
-            .select("work_order_no", "customer_order_no", "internal_product_no", "material_no", "released_at"));
+            .select("work_order_no", "customer_order_no", "internal_product_no", "material_no", "released_at",
+                "customer_order_quantity", "material_input_quantity", "panel_count", "a_board_panel_quantity",
+                "b_board_panel_quantity"));
     }
 
     private List<WorkOrder> workOrdersForSamples(List<Sample> samples) {
@@ -305,7 +307,9 @@ public class FinishedTestDeviceSummaryService {
         return workOrderMapper.selectList(Wrappers.query(WorkOrder.class)
             .eq("tenant_code", TenantContext.tenantCode())
             .in("work_order_no", numbers)
-            .select("work_order_no", "customer_order_no", "internal_product_no", "material_no", "released_at"));
+            .select("work_order_no", "customer_order_no", "internal_product_no", "material_no", "released_at",
+                "customer_order_quantity", "material_input_quantity", "panel_count", "a_board_panel_quantity",
+                "b_board_panel_quantity"));
     }
 
     private List<Sample> samples() {
@@ -384,7 +388,8 @@ public class FinishedTestDeviceSummaryService {
                 item.order().getInternalProductNo(), sample.materialNo(), tested, tested - bad, bad,
                 tested == 0 ? 0 : Math.round((tested - bad) * 10000.0 / tested) / 100.0,
                 item.order().getCustomerOrderQuantity(), item.order().getMaterialInputQuantity(),
-                item.order().getPanelCount(), item.order().getABoardPanelQuantity());
+                item.order().getPanelCount(), item.order().getABoardPanelQuantity(),
+                item.order().getBBoardPanelQuantity());
         }).sorted(Comparator.comparing(DeviceSummary::inspectionDate).reversed()
             .thenComparing(DeviceSummary::equipmentCode).thenComparing(DeviceSummary::workOrderNo)).toList();
     }

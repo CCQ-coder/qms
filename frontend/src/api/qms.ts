@@ -485,8 +485,14 @@ export const qmsApi = {
     return data as Blob
   },
 
-  async downloadScrapStatisticsExcel() {
-    const { data } = await http.get('/api/v1/reports/scrap-statistics.xlsx', { responseType: 'blob' })
+  async downloadScrapStatisticsExcel(filters: { ncrNo: string; dateRange: string[]; process: string;
+    department: string; workOrderNo: string; customerOrderNo: string; internalNo: string; materialNo: string }) {
+    const { dateRange, ...params } = filters
+    const { data } = await http.get('/api/v1/reports/scrap-statistics.xlsx', {
+      params: { ...params, from: dateRange[0], to: dateRange[1] },
+      responseType: 'blob',
+      timeout: 60_000
+    })
     return data as Blob
   },
 

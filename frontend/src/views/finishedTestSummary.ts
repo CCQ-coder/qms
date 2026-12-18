@@ -6,7 +6,8 @@ export function groupFinishedTestSummary(rows: FinishedTestDeviceSummary[], dime
   const groups = new Map<string, {
     key: string; inspectionDate: string; equipmentCode: string; workOrderNo: string; customerOrderNo: string;
     internalProductNo: string; materials: Set<string>; totalCount: number; goodCount: number; badCount: number;
-    customerOrderQuantity?: number; materialInputQuantity?: number; panelCount?: number; aBoardPanelQuantity?: number
+    customerOrderQuantity?: number; materialInputQuantity?: number; panelCount?: number; aBoardPanelQuantity?: number;
+    bBoardPanelQuantity?: number
   }>()
   for (const row of rows) {
     const key = dimension === 'workOrderNo' ? row.workOrderNo
@@ -21,6 +22,7 @@ export function groupFinishedTestSummary(rows: FinishedTestDeviceSummary[], dime
       materialInputQuantity: row.materialInputQuantity,
       panelCount: row.panelCount,
       aBoardPanelQuantity: row.aBoardPanelQuantity,
+      bBoardPanelQuantity: row.bBoardPanelQuantity,
       internalProductNo: row.internalProductNo || '未填写厂内编号',
       materials: new Set<string>(), totalCount: 0, goodCount: 0, badCount: 0
     }

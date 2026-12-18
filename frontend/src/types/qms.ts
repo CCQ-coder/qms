@@ -516,6 +516,7 @@ export type FinishedTestDeviceSummary = {
   materialInputQuantity?: number
   panelCount?: number
   aBoardPanelQuantity?: number
+  bBoardPanelQuantity?: number
   internalProductNo?: string
   pcbMaterialNo?: string
   totalCount: number

@@ -15,6 +15,7 @@ import com.pcbqms.access.application.InspectionAccessScopeService;
 import com.pcbqms.common.tenancy.TenantContext;
 import com.pcbqms.workorder.infrastructure.persistence.WorkOrderMapper;
 import com.pcbqms.workorder.domain.WorkOrder;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -47,7 +48,12 @@ class FinishedTestDeviceSummaryServiceTest {
             mock(InspectionAccessScopeService.class)).listSummary();
 
         assertThat(summary).singleElement().satisfies(row -> assertThat(row.totalCount()).isEqualTo(4));
-        verify(orders).selectList(argThat(query -> query.getSqlSegment().contains("work_order_no IN")));
+        verify(orders).selectList(argThat(query -> query.getSqlSegment().contains("work_order_no IN")
+            && ((QueryWrapper<WorkOrder>) query).getSqlSelect().contains("customer_order_quantity")
+            && ((QueryWrapper<WorkOrder>) query).getSqlSelect().contains("material_input_quantity")
+            && ((QueryWrapper<WorkOrder>) query).getSqlSelect().contains("panel_count")
+            && ((QueryWrapper<WorkOrder>) query).getSqlSelect().contains("a_board_panel_quantity")
+            && ((QueryWrapper<WorkOrder>) query).getSqlSelect().contains("b_board_panel_quantity")));
     }
 
     @Test
@@ -256,6 +262,11 @@ class FinishedTestDeviceSummaryServiceTest {
         order.setWorkOrderNo("WO-1");
         order.setCustomerOrderNo("ORDER-1");
         order.setInternalProductNo("IN-1");
+        order.setCustomerOrderQuantity(100);
+        order.setMaterialInputQuantity(120);
+        order.setPanelCount(4);
+        order.setABoardPanelQuantity(25);
+        order.setBBoardPanelQuantity(5);
         LocalDateTime day = LocalDateTime.of(2026, 11, 3, 9, 0);
         var samples = List.of(
             new FinishedTestDeviceSummaryService.Sample("z1", "ZBX", "PCB-1", "WO-1", day, 5, 2, true),
@@ -274,6 +285,11 @@ class FinishedTestDeviceSummaryServiceTest {
                 assertThat(row.goodCount()).isEqualTo(5);
                 assertThat(row.badCount()).isEqualTo(3);
                 assertThat(row.internalProductNo()).isEqualTo("IN-1");
+                assertThat(row.customerOrderQuantity()).isEqualTo(100);
+                assertThat(row.materialInputQuantity()).isEqualTo(120);
+                assertThat(row.panelCount()).isEqualTo(4);
+                assertThat(row.aBoardPanelQuantity()).isEqualTo(25);
+                assertThat(row.bBoardPanelQuantity()).isEqualTo(5);
                 assertThat(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(row)
                     .path("customerOrderNo").asText()).isEqualTo("ORDER-1");
             });

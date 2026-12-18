@@ -97,15 +97,15 @@ async function load() {
 async function exportScrapStatistics() {
   exporting.value = true
   try {
-    const blob = await qmsApi.downloadScrapStatisticsExcel()
+    const blob = await qmsApi.downloadScrapStatisticsExcel(appliedFilters.value)
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = '报废统计.xlsx'
+    link.download = '报废明细.xlsx'
     link.click()
     URL.revokeObjectURL(url)
   } catch {
-    ElMessage.error('报废统计导出失败')
+    ElMessage.error('报废明细导出失败')
   } finally {
     exporting.value = false
   }
@@ -116,7 +116,7 @@ onMounted(() => { void load() })
 
 <template>
   <el-card shadow="never" class="content-card">
-    <template #header><div class="card-header"><span>不良品明细表</span><div class="ncr-card-actions"><ScrapImportPanel @imported="load" /><el-button type="primary" :loading="exporting" @click="exportScrapStatistics">导出报废统计</el-button><el-button link type="primary" @click="load">刷新</el-button></div></div></template>
+    <template #header><div class="card-header"><span>不良品明细表</span><div class="ncr-card-actions"><ScrapImportPanel @imported="load" /><el-button type="primary" :loading="exporting" @click="exportScrapStatistics">导出报废明细</el-button><el-button link type="primary" @click="load">刷新</el-button></div></div></template>
     <div class="report-filter ncr-details-filter">
       <el-input v-model="filters.ncrNo" clearable placeholder="单据编号" aria-label="单据编号" />
       <el-date-picker v-model="filters.dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="检测开始日期" end-placeholder="检测结束日期" clearable />

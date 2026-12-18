@@ -59,12 +59,23 @@ public class ReportingController {
     }
 
     @GetMapping("/scrap-statistics.xlsx")
-    public ResponseEntity<byte[]> exportScrapStatisticsExcel() {
+    public ResponseEntity<byte[]> exportScrapStatisticsExcel(
+        @RequestParam(required = false) String ncrNo,
+        @RequestParam(required = false) LocalDate from,
+        @RequestParam(required = false) LocalDate to,
+        @RequestParam(required = false) String process,
+        @RequestParam(required = false) String department,
+        @RequestParam(required = false) String workOrderNo,
+        @RequestParam(required = false) String customerOrderNo,
+        @RequestParam(required = false) String internalNo,
+        @RequestParam(required = false) String materialNo
+    ) {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
             .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                .filename("报废统计.xlsx", StandardCharsets.UTF_8).build().toString())
-            .body(scrapStatisticsExportService.exportExcel());
+                .filename("报废明细.xlsx", StandardCharsets.UTF_8).build().toString())
+            .body(scrapStatisticsExportService.exportExcel(new ScrapStatisticsExportService.DetailFilter(
+                ncrNo, from, to, process, department, workOrderNo, customerOrderNo, internalNo, materialNo)));
     }
 
     @GetMapping("/scrap-import-template.xlsx")
