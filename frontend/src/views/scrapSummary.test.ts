@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Nonconformity, NonconformityDetail } from '../types/qms.ts'
-import { buildScrapSummaryRows } from './scrapSummary.ts'
+import { buildScrapSummaryRows, scrapSummaryKey, withScrapRates } from './scrapSummary.ts'
 
 function row(orderNo: string, factory: string, quantity: number, area: number,
   overrides: Partial<Nonconformity> = {}) {
@@ -35,4 +35,20 @@ test('uses the linked factory number for imported rows and ignores cancelled or 
     row('PI-1', '02PT43605A01', 6, 0.0624, { dispositionMethod: 'REWORK' })
   ])
   assert.deepEqual(result, [{ customerOrderNo: 'PI-1', internalProductNo: '02PT43605A01', scrapQuantity: 3, scrapArea: 0.0312 }])
+})
+
+test('calculates scrap rate from the material area of the same order and factory number', () => {
+  const rows = buildScrapSummaryRows([
+    row('PI-1', '02PT1', 2, 0.0104),
+    row('PI-1', '02PT1', 3, 0.0311),
+    row('PI-2', '02PT1', 1, 0.0104)
+  ])
+  const totals = new Map([[scrapSummaryKey('PI-1', '02PT1'), 20]])
+  const result = withScrapRates(rows, totals)
+
+  assert.equal(result[0].totalMaterialArea, 20)
+  assert.equal(result[0].scrapRate?.toFixed(3), '0.208')
+  assert.equal(result[1].totalMaterialArea, null)
+  assert.equal(result[1].scrapRate, null)
+  assert.equal(withScrapRates(rows, new Map([[scrapSummaryKey('PI-1', '02PT1'), 0]]))[0].scrapRate, null)
 })

@@ -2,18 +2,22 @@ package com.pcbqms.reporting.api;
 
 import com.pcbqms.common.api.ApiResponse;
 import com.pcbqms.reporting.application.ReportingApplicationService;
+import com.pcbqms.reporting.application.ScrapMaterialAreaService;
 import com.pcbqms.reporting.application.ScrapStatisticsExportService;
-import lombok.RequiredArgsConstructor;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -22,6 +26,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReportingController {
     private final ReportingApplicationService reportingApplicationService;
     private final ScrapStatisticsExportService scrapStatisticsExportService;
+    private final ScrapMaterialAreaService scrapMaterialAreaService;
+
+
+    @PostMapping("/scrap-material-areas")
+    public ApiResponse<List<ScrapMaterialAreaService.Total>> scrapMaterialAreas(
+        @RequestBody List<ScrapMaterialAreaService.Key> keys) {
+        return ApiResponse.of(scrapMaterialAreaService.totals(keys));
+    }
+
     @GetMapping("/quality-summary")
     public ApiResponse<QualitySummaryResponse> qualitySummary(
         @RequestParam(required = false) LocalDate from,

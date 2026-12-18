@@ -319,6 +319,15 @@ export type ScrapImportJob = {
   createdAt: string
 }
 
+export type ScrapMaterialAreaKey = {
+  customerOrderNo: string
+  internalProductNo: string
+}
+
+export type ScrapMaterialAreaTotal = ScrapMaterialAreaKey & {
+  totalMaterialArea: number
+}
+
 export type ManualNonconformityInput = {
   detectionDate: string
   shiftName?: string

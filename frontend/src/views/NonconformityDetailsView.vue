@@ -4,7 +4,7 @@ import { ElMessage } from 'element-plus'
 import { qmsApi } from '@/api/qms'
 import { formatDate, formatDateTime, statusText } from '@/utils/display-text'
 import { factoryNo, materialNo } from './nonconformityDetailDisplay'
-import { buildScrapSummaryRows } from './scrapSummary'
+import { buildScrapSummaryRows, scrapSummaryKey, withScrapRates } from './scrapSummary'
 import type { Nonconformity, NonconformityDetail, WorkOrder } from '@/types/qms'
 import ScrapImportPanel from './ScrapImportPanel.vue'
 
@@ -27,7 +27,8 @@ const filteredRows = computed(() => rows.value.filter(({ ncr, detail }) => {
     && (!filter.internalNo || (factoryNo(ncr, detail) ?? '').toLowerCase().includes(filter.internalNo.toLowerCase()))
     && (!filter.materialNo || (materialNo(ncr, detail) ?? '').toLowerCase().includes(filter.materialNo.toLowerCase()))
 }))
-const summaryRows = computed(() => buildScrapSummaryRows(filteredRows.value))
+const materialAreas = ref(new Map<string, number>())
+const summaryRows = computed(() => withScrapRates(buildScrapSummaryRows(filteredRows.value), materialAreas.value))
 const bindingDialog = ref(false)
 const bindingRow = ref<{ ncr: Nonconformity; detail: NonconformityDetail }>()
 const bindingKeyword = ref('')
@@ -89,6 +90,17 @@ async function load() {
   loading.value = true
   try {
     nonconformities.value = await qmsApi.listNonconformities()
+    materialAreas.value = new Map()
+    try {
+      const keys = buildScrapSummaryRows(rows.value)
+        .filter((row) => row.customerOrderNo && row.internalProductNo)
+        .map(({ customerOrderNo, internalProductNo }) => ({ customerOrderNo, internalProductNo }))
+      const totals = await qmsApi.listScrapMaterialAreas(keys)
+      materialAreas.value = new Map(totals.map((item) =>
+        [scrapSummaryKey(item.customerOrderNo, item.internalProductNo), Number(item.totalMaterialArea)]))
+    } catch {
+      ElMessage.error('总投料面积读取失败，报废率暂不可用')
+    }
   } catch {
     ElMessage.error('不良品明细读取失败')
   } finally {
@@ -158,12 +170,14 @@ onMounted(() => { void load() })
     </paged-table>
   </el-card>
   <el-card shadow="never" class="content-card" style="margin-top: 16px">
-    <template #header><div class="card-header"><span>报废汇总表</span><span class="helper-text">按订单编号和厂内编号汇总当前查询结果</span></div></template>
+    <template #header><div class="card-header"><span>报废汇总表</span><span class="helper-text">按订单编号和厂内编号汇总；报废率 = 报废总面积 ÷ 总投料面积</span></div></template>
     <paged-table :key="JSON.stringify(appliedFilters)" v-loading="loading" :data="summaryRows" empty-text="暂无报废明细" border>
       <el-table-column prop="customerOrderNo" label="订单编号" min-width="180"><template #default="{ row }">{{ row.customerOrderNo || '—' }}</template></el-table-column>
       <el-table-column prop="internalProductNo" label="厂内编号" min-width="180"><template #default="{ row }">{{ row.internalProductNo || '—' }}</template></el-table-column>
       <el-table-column prop="scrapQuantity" label="报废数量" min-width="140" align="right" />
-      <el-table-column label="报废面积 (m²)" min-width="160" align="right"><template #default="{ row }">{{ row.scrapArea.toFixed(4) }}</template></el-table-column>
+      <el-table-column label="报废总面积 (m²)" min-width="160" align="right"><template #default="{ row }">{{ row.scrapArea.toFixed(4) }}</template></el-table-column>
+      <el-table-column label="总投料面积 (m²)" min-width="170" align="right"><template #default="{ row }">{{ row.totalMaterialArea == null ? '—' : row.totalMaterialArea.toFixed(4) }}</template></el-table-column>
+      <el-table-column label="报废率" min-width="130" align="right"><template #default="{ row }">{{ row.scrapRate == null ? '—' : `${row.scrapRate.toFixed(3)}%` }}</template></el-table-column>
     </paged-table>
   </el-card>
   <el-dialog v-model="bindingDialog" title="手工关联生产指令" width="min(760px, 94vw)">

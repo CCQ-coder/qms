@@ -217,7 +217,7 @@ const filteredSettlements = computed(() => settlements.value.filter((row) => {
     && (!workOrder || row.workOrderNo.toLowerCase().includes(workOrder))
     && (!material || row.materialKey.toLowerCase().includes(material))
 }))
-const summaryDimensionLabel = computed(() => ({ workOrderNo: '生产指令', internalProductNo: '厂内编号', dateEquipmentOrder: '检测日期＋设备编号＋生产指令' })[summaryDimension.value])
+const summaryDimensionLabel = computed(() => ({ workOrderNo: '测试汇总(按单)', internalProductNo: '厂内编号', dateEquipmentOrder: '检测日期＋设备编号＋生产指令' })[summaryDimension.value])
 const filteredSummaryTotals = computed(() => filteredDeviceSummary.value.reduce((totals, row) => ({
   tested: totals.tested + row.totalCount,
   good: totals.good + row.goodCount,
@@ -1206,13 +1206,13 @@ onBeforeUnmount(() => {
     <el-card v-if="activePanel === 'summary'" shadow="never" class="content-card summary-table-card">
       <template #header>
         <div class="card-header">
-          <div><span>成品测试汇总表</span><small>按生产指令、厂内编号或检测日期＋设备编号＋生产指令查看汇总；未关联生产指令的记录暂不计入。</small></div>
+          <div><span>成品测试汇总表</span><small>按单、厂内编号或检测日期＋设备编号＋生产指令查看汇总；未关联生产指令的记录暂不计入。</small></div>
           <span class="live-status"><i></i>更新于 {{ updatedAtLabel }}</span>
         </div>
       </template>
       <el-alert v-if="summaryError" type="error" :closable="false" :title="summaryError" style="margin-bottom: 12px" />
       <div role="group" aria-label="汇总维度" class="finished-summary-dimensions">
-        <el-button :type="summaryDimension === 'workOrderNo' ? 'primary' : 'default'" :aria-pressed="summaryDimension === 'workOrderNo'" @click="summaryDimension = 'workOrderNo'">生产指令</el-button>
+        <el-button :type="summaryDimension === 'workOrderNo' ? 'primary' : 'default'" :aria-pressed="summaryDimension === 'workOrderNo'" @click="summaryDimension = 'workOrderNo'">测试汇总(按单)</el-button>
         <el-button :type="summaryDimension === 'internalProductNo' ? 'primary' : 'default'" :aria-pressed="summaryDimension === 'internalProductNo'" @click="summaryDimension = 'internalProductNo'">厂内编号</el-button>
         <el-button :type="summaryDimension === 'dateEquipmentOrder' ? 'primary' : 'default'" :aria-pressed="summaryDimension === 'dateEquipmentOrder'" @click="summaryDimension = 'dateEquipmentOrder'">检测日期＋设备编号＋生产指令</el-button>
       </div>
