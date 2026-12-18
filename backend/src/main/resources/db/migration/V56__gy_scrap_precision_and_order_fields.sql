@@ -51,7 +51,7 @@ EXECUTE gy_status_stmt;
 DEALLOCATE PREPARE gy_status_stmt;
 
 UPDATE qms_nonconformity_detail detail
-JOIN qms_work_order work_order ON work_order.id = detail.work_order_id
+JOIN qms_work_order work_order ON work_order.id COLLATE utf8mb4_0900_ai_ci = detail.work_order_id COLLATE utf8mb4_0900_ai_ci
     AND work_order.tenant_code COLLATE utf8mb4_0900_ai_ci = detail.tenant_code COLLATE utf8mb4_0900_ai_ci
 SET detail.single_pcs_area = work_order.single_pcs_area
 WHERE work_order.single_pcs_area IS NOT NULL;
