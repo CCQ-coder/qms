@@ -283,8 +283,10 @@ public class FinishedTestDeviceSummaryService {
         Integer settlements = jdbcTemplate.queryForObject("""
             SELECT COUNT(*) FROM qms_finished_test_settlement settlement
             JOIN qms_equipment_telemetry telemetry
-              ON telemetry.tenant_code = settlement.tenant_code
-             AND UPPER(TRIM(telemetry.material_no)) = settlement.material_key
+              ON telemetry.tenant_code COLLATE utf8mb4_0900_ai_ci
+               = settlement.tenant_code COLLATE utf8mb4_0900_ai_ci
+             AND UPPER(TRIM(telemetry.material_no)) COLLATE utf8mb4_0900_ai_ci
+               = settlement.material_key COLLATE utf8mb4_0900_ai_ci
              AND telemetry.device_time BETWEEN settlement.first_detection_at AND settlement.last_detection_at
             WHERE telemetry.id = ? AND telemetry.tenant_code = ?
               AND settlement.work_order_no = ?
