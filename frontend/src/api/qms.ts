@@ -267,6 +267,11 @@ export const qmsApi = {
     return data.data
   },
 
+  async revokeNonconformityApproval(ncrId: string) {
+    const { data } = await http.post<ApiResponse<Nonconformity>>(`/api/v1/nonconformities/${encodeURIComponent(ncrId)}/revoke-approval`)
+    return data.data
+  },
+
   async updateNonconformityDetail(ncrId: string, detailId: string, payload: { scrapQuantity: number; scrapReason?: string }) {
     await http.put(`/api/v1/nonconformities/${encodeURIComponent(ncrId)}/details/${encodeURIComponent(detailId)}`, payload)
   },

@@ -47,6 +47,11 @@ public class NonconformityController {
         return ApiResponse.of(service.approveDeviceDisposition(ncrId, expectedBadCount));
     }
 
+    @PostMapping("/nonconformities/{ncrId}/revoke-approval")
+    public ApiResponse<NonconformityResponse> revokeApproval(@PathVariable String ncrId) {
+        return ApiResponse.of(service.revokeApproval(ncrId));
+    }
+
     @PutMapping("/nonconformities/{ncrId}")
     public ApiResponse<NonconformityResponse> updateNonconformity(@PathVariable String ncrId,
                                                                   @Valid @RequestBody CreateManualNonconformityRequest request) {

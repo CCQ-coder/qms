@@ -59,7 +59,7 @@ const ncrColumns = ref([
   { key: 'reviewedBy', label: '一级审核人', width: 140 },
   { key: 'reviewedAt', label: '审核时间', width: 170 },
   { key: 'status', label: '状态', width: 110 },
-  { key: 'operation', label: '操作', width: 300 }
+  { key: 'operation', label: '操作', width: 370 }
 ])
 const selectedDetailNcr = computed(() => ncrs.value.find((ncr) => ncr.id === selectedDetailNcrId.value))
 function canEditDetail(line?: NonconformityDetail) {
@@ -329,6 +329,26 @@ async function approve(ncr: Nonconformity) {
   }
 }
 
+async function revokeApproval(ncr: Nonconformity) {
+  try {
+    await ElMessageBox.confirm(`撤销 ${ncr.ncrNo} 的审核后，可修改生产指令等明细，修改后需要重新审核。确认撤销？`, '撤销审核', {
+      confirmButtonText: '确认撤销', cancelButtonText: '取消', type: 'warning'
+    })
+  } catch { return }
+  saving.value = true
+  try {
+    const reopened = await qmsApi.revokeNonconformityApproval(ncr.id)
+    await load()
+    openEditDialog(reopened)
+    ElMessage.success('审核已撤销，请修改后保存并重新审核')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '撤销审核失败')
+    await load()
+  } finally {
+    saving.value = false
+  }
+}
+
 async function approveSelected() {
   const candidates = reviewCandidates(selectedNcrs.value)
   if (!canReview.value || !candidates.length) return
@@ -391,7 +411,7 @@ onMounted(() => {
             <template v-else-if="column.key === 'reviewedBy'">{{ scope.row.reviewedBy || (['OPEN', 'PENDING_REVIEW'].includes(scope.row.status) ? '待审核' : '—') }}</template>
             <template v-else-if="column.key === 'reviewedAt'">{{ formatDateTime(scope.row.reviewedAt) }}</template>
             <el-tag v-else-if="column.key === 'status'" :type="['APPROVED', 'CLOSED'].includes(scope.row.status) ? 'success' : 'warning'">{{ ncrStatusText(scope.row.status) }}</el-tag>
-            <template v-else-if="column.key === 'operation'"><el-button type="primary" link @click="openDetailList(scope.row)">查看明细</el-button><el-button v-if="['OPEN', 'PENDING_REVIEW'].includes(scope.row.status)" type="primary" link :disabled="saving" @click="openEditDialog(scope.row)">编辑</el-button><el-button v-if="['OPEN', 'PENDING_REVIEW'].includes(scope.row.status)" type="danger" link :disabled="saving" @click="deleteNcr(scope.row)">删除</el-button><span v-if="['OPEN', 'PENDING_REVIEW'].includes(scope.row.status)" :title="canReview ? '' : '仅管理员或宋少帅可审核'"><el-button type="primary" link :disabled="!canReview || saving" @click="approve(scope.row)">审核</el-button></span></template>
+            <template v-else-if="column.key === 'operation'"><el-button type="primary" link @click="openDetailList(scope.row)">查看明细</el-button><el-button v-if="['OPEN', 'PENDING_REVIEW'].includes(scope.row.status)" type="primary" link :disabled="saving" @click="openEditDialog(scope.row)">编辑</el-button><el-button v-if="['OPEN', 'PENDING_REVIEW'].includes(scope.row.status)" type="danger" link :disabled="saving" @click="deleteNcr(scope.row)">删除</el-button><span v-if="['OPEN', 'PENDING_REVIEW'].includes(scope.row.status)" :title="canReview ? '' : '仅管理员或宋少帅可审核'"><el-button type="primary" link :disabled="!canReview || saving" @click="approve(scope.row)">审核</el-button></span><el-button v-if="scope.row.status === 'APPROVED' && scope.row.sourceType !== 'DEVICE' && canReview" type="warning" link :disabled="saving" @click="revokeApproval(scope.row)">撤销审核</el-button></template>
           </template>
         </el-table-column>
       </paged-table>

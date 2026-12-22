@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pcbqms.access.application.InspectionAccessScopeService;
+import com.pcbqms.administration.domain.AdministrationAuditLog;
+import com.pcbqms.administration.infrastructure.persistence.AdministrationAuditLogMapper;
 import com.pcbqms.equipment.application.FinishedTestDeviceSummaryService;
 import com.pcbqms.common.tenancy.TenantContext;
 import com.pcbqms.inspection.api.CloseCapaRequest;
@@ -55,6 +57,7 @@ class NonconformityApplicationServiceTest {
     @Mock private InspectionAccessScopeService inspectionAccessScopeService;
     @Mock private WorkOrderMapper workOrderMapper;
     @Mock private ProductionBatchMapper productionBatchMapper;
+    @Mock private AdministrationAuditLogMapper administrationAuditLogMapper;
 
     @AfterEach
     void clearTenantContext() {
@@ -156,6 +159,45 @@ class NonconformityApplicationServiceTest {
     }
 
     @Test
+    void revokeApprovalReopensImportedScrapAndClearsReviewMetadata() {
+        TenantContext.set("customer-b", "宋少帅");
+        Nonconformity ncr = nonconformity("ncr-1", null);
+        ncr.setTenantCode("customer-b");
+        ncr.setStatus("APPROVED");
+        ncr.setSourceType("EXCEL");
+        ncr.setProcessCode("FQC");
+        ncr.setReviewedBy("宋少帅");
+        ncr.setReviewedAt(java.time.LocalDateTime.now());
+        when(nonconformityMapper.selectById("ncr-1")).thenReturn(ncr);
+        when(nonconformityDetailMapper.selectList(any())).thenReturn(List.of());
+
+        var reopened = service().revokeApproval("ncr-1");
+
+        assertThat(reopened.status()).isEqualTo("OPEN");
+        assertThat(reopened.reviewedBy()).isNull();
+        assertThat(reopened.reviewedAt()).isNull();
+        verify(nonconformityDetailMapper).update(any(), any());
+        verify(administrationAuditLogMapper).insert(any(AdministrationAuditLog.class));
+    }
+
+    @Test
+    void revokeApprovalRejectsCapaAndNonApprovedSheets() {
+        TenantContext.set("customer-b", "宋少帅");
+        Nonconformity ncr = nonconformity("ncr-1", null);
+        ncr.setTenantCode("customer-b");
+        ncr.setStatus("APPROVED");
+        ncr.setSourceType("EXCEL");
+        when(nonconformityMapper.selectById("ncr-1")).thenReturn(ncr);
+        when(capaMapper.selectCount(any())).thenReturn(1L);
+        assertThatThrownBy(() -> service().revokeApproval("ncr-1"))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("CAPA");
+        ncr.setStatus("OPEN");
+        assertThatThrownBy(() -> service().revokeApproval("ncr-1"))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("已审核");
+        verify(nonconformityMapper, never()).updateById(any(Nonconformity.class));
+    }
+
+    @Test
     void gyPlatformAdministratorCanApproveImportedScrap() {
         TenantContext.set("customer-b", "admin");
         when(inspectionAccessScopeService.currentAccess()).thenReturn(
@@ -188,7 +230,7 @@ class NonconformityApplicationServiceTest {
         when(nonconformityMapper.selectById("ncr-1")).thenReturn(ncr);
         var request = new CreateManualNonconformityRequest(LocalDate.of(2026, 11, 9), "", "FQC", "测试",
             "阻焊", "修改", "SCRAP", null, List.of(
-                new CreateNonconformityDetailRequest(null, "PCS", 2, "擦花", "", "31281", null, 4, null, null)));
+                new CreateNonconformityDetailRequest(null, "PCS", 2, "擦花", "", "31281", "31281", 4, null, null)));
 
         var edited = service().updateNonconformity("ncr-1", request);
         assertThat(edited.details()).hasSize(1);
@@ -242,7 +284,7 @@ class NonconformityApplicationServiceTest {
         order.setInputDate(LocalDate.of(2026, 11, 10));
         when(nonconformityMapper.selectById("ncr-1")).thenReturn(ncr);
         when(workOrderMapper.selectOne(any())).thenReturn(order);
-        var detail = new CreateNonconformityDetailRequest("WO-1", "PCS", 2, "擦花", "", "31281", null, null, null, null);
+        var detail = new CreateNonconformityDetailRequest("WO-1", "PCS", 2, "擦花", "", "31281", "31281", null, null, null);
         var request = new CreateManualNonconformityRequest(LocalDate.of(2026, 11, 9), "", "FQC", "测试",
             "阻焊", "", "SCRAP", null, List.of(detail));
 
@@ -251,10 +293,39 @@ class NonconformityApplicationServiceTest {
         order.setInputDate(LocalDate.of(2026, 11, 8));
         var wrongNumber = new CreateManualNonconformityRequest(LocalDate.of(2026, 11, 9), "", "FQC", "测试",
             "阻焊", "", "SCRAP", null, List.of(
-                new CreateNonconformityDetailRequest("WO-1", "PCS", 2, "擦花", "", "99999", null, null, null, null)));
+                new CreateNonconformityDetailRequest("WO-1", "PCS", 2, "擦花", "", "99999", "99999", null, null, null)));
         assertThatThrownBy(() -> service().updateNonconformity("ncr-1", wrongNumber))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("厂内编号");
         verify(nonconformityMapper, never()).updateById(any(Nonconformity.class));
+    }
+
+    @Test
+    void correctedImportedMaterialCanBindAProductionOrderDespiteStaleExcelKey() {
+        TenantContext.set("customer-b", "operator");
+        Nonconformity ncr = nonconformity("ncr-1", null);
+        ncr.setTenantCode("customer-b");
+        ncr.setStatus("OPEN");
+        ncr.setSourceType("EXCEL");
+        ncr.setProcessCode("FQC");
+        WorkOrder order = new WorkOrder();
+        order.setId("order-1");
+        order.setTenantCode("customer-b");
+        order.setWorkOrderNo("26120260");
+        order.setInternalProductNo("02PT45145A01");
+        order.setInputDate(LocalDate.of(2026, 11, 8));
+        when(nonconformityMapper.selectById("ncr-1")).thenReturn(ncr);
+        when(workOrderMapper.selectOne(any())).thenReturn(order);
+        var request = new CreateManualNonconformityRequest(LocalDate.of(2026, 11, 9), "", "FQC", "测试",
+            "线路", "", "SCRAP", null, List.of(
+                new CreateNonconformityDetailRequest("26120260", "PCS", 1, "", "", "45144", "45145", 2, null, null)));
+
+        var updated = service().updateNonconformity("ncr-1", request);
+
+        assertThat(updated.details()).hasSize(1);
+        ArgumentCaptor<NonconformityDetail> detail = ArgumentCaptor.forClass(NonconformityDetail.class);
+        verify(nonconformityDetailMapper).insert(detail.capture());
+        assertThat(detail.getValue().getInternalProductNo()).isEqualTo("45145");
+        assertThat(detail.getValue().getWorkOrderId()).isEqualTo("order-1");
     }
 
     @Test
@@ -365,7 +436,7 @@ class NonconformityApplicationServiceTest {
         when(productionBatchMapper.selectById("batch-1")).thenReturn(batch);
         NonconformityApplicationService service = new NonconformityApplicationService(
             nonconformityMapper, capaMapper, inspectionRecordMapper, inspectionTaskMapper, inspectionAccessScopeService,
-            workOrderMapper, productionBatchMapper, nonconformityDetailMapper);
+            workOrderMapper, productionBatchMapper, nonconformityDetailMapper, administrationAuditLogMapper);
 
         var response = service.createNonconformity(new CreateNonconformityRequest("record-1"));
 
@@ -634,7 +705,8 @@ class NonconformityApplicationServiceTest {
 
     private NonconformityApplicationService service() {
         return new NonconformityApplicationService(nonconformityMapper, capaMapper, inspectionRecordMapper,
-            inspectionTaskMapper, inspectionAccessScopeService, workOrderMapper, productionBatchMapper, nonconformityDetailMapper);
+            inspectionTaskMapper, inspectionAccessScopeService, workOrderMapper, productionBatchMapper, nonconformityDetailMapper,
+            administrationAuditLogMapper);
     }
 
     private Nonconformity nonconformity(String id, String recordId) {

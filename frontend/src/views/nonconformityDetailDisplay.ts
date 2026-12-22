@@ -6,11 +6,7 @@ export const factoryNo = (ncr: Nonconformity | undefined, detail: NonconformityD
 export const materialNo = (ncr: Nonconformity | undefined, detail: NonconformityDetail) => ncr?.sourceType === 'EXCEL'
   ? (/^\d{5}$/.test(detail.internalProductNo ?? '') ? detail.internalProductNo : detail.materialNo) : detail.materialNo
 
-export function excelEditIdentifiers(originalInternalNo: string, editedMaterialNo: string) {
+export function excelEditIdentifiers(_originalInternalNo: string, editedMaterialNo: string) {
   const materialNo = editedMaterialNo.trim()
-  return {
-    internalProductNo: /^\d{5}$/.test(originalInternalNo) || !originalInternalNo.trim()
-      ? materialNo : originalInternalNo.trim(),
-    materialNo
-  }
+  return { internalProductNo: materialNo, materialNo }
 }

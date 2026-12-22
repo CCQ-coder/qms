@@ -2,6 +2,8 @@ package com.pcbqms.inspection.application;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.pcbqms.access.application.InspectionAccessScopeService;
+import com.pcbqms.administration.domain.AdministrationAuditLog;
+import com.pcbqms.administration.infrastructure.persistence.AdministrationAuditLogMapper;
 import com.pcbqms.common.tenancy.TenantContext;
 import com.pcbqms.equipment.application.FinishedTestDeviceSummaryService;
 import com.pcbqms.inspection.api.CapaResponse;
@@ -55,6 +57,7 @@ public class NonconformityApplicationService {
     private final WorkOrderMapper workOrderMapper;
     private final ProductionBatchMapper productionBatchMapper;
     private final NonconformityDetailMapper nonconformityDetailMapper;
+    private final AdministrationAuditLogMapper administrationAuditLogMapper;
 
     private static BigDecimal calculatedScrapArea(BigDecimal singlePcsArea, int quantity) {
         return singlePcsArea == null ? null
@@ -139,13 +142,7 @@ public class NonconformityApplicationService {
 
     @Transactional
     public NonconformityResponse approveDeviceDisposition(String id, int expectedBadCount) {
-        inspectionAccessScopeService.requireSupervisorOrAdministrator();
-        if ("customer-b".equals(TenantContext.tenantCode()) && !"宋少帅".equals(TenantContext.actor())) {
-            String roleCode = inspectionAccessScopeService.currentAccess().roleCode();
-            if (!"PLATFORM_ADMIN".equals(roleCode) && !"TENANT_ADMIN".equals(roleCode)) {
-                throw new AccessDeniedException("一级审核仅管理员或宋少帅可操作");
-            }
-        }
+        requireReviewAccess();
         Nonconformity ncr = requireNcr(id);
         requireNonconformityProcessAccess(ncr);
         if (!isUnreviewed(ncr)) {
@@ -168,6 +165,53 @@ public class NonconformityApplicationService {
         return toNonconformityResponse(ncr);
     }
 
+    private void requireReviewAccess() {
+        inspectionAccessScopeService.requireSupervisorOrAdministrator();
+        if ("customer-b".equals(TenantContext.tenantCode()) && !"宋少帅".equals(TenantContext.actor())) {
+            String roleCode = inspectionAccessScopeService.currentAccess().roleCode();
+            if (!"PLATFORM_ADMIN".equals(roleCode) && !"TENANT_ADMIN".equals(roleCode)) {
+                throw new AccessDeniedException("一级审核仅管理员或宋少帅可操作");
+            }
+        }
+    }
+
+    @Transactional
+    public NonconformityResponse revokeApproval(String id) {
+        requireReviewAccess();
+        Nonconformity ncr = requireNcr(id);
+        requireNonconformityProcessAccess(ncr);
+        if (!"APPROVED".equals(ncr.getStatus())) {
+            throw new IllegalArgumentException("仅已审核且未进入 CAPA 的处置单可以撤销审核");
+        }
+        if ("DEVICE".equals(ncr.getSourceType())) {
+            throw new IllegalArgumentException("设备自动生成的处置单不能撤销审核");
+        }
+        if (capaMapper.selectCount(Wrappers.lambdaQuery(Capa.class)
+            .eq(Capa::getTenantCode, TenantContext.tenantCode())
+            .eq(Capa::getNonconformityId, id)) > 0) {
+            throw new IllegalArgumentException("处置单已关联 CAPA，不能撤销审核");
+        }
+        ncr.setStatus("OPEN");
+        ncr.setReviewedBy(null);
+        ncr.setReviewedAt(null);
+        nonconformityMapper.updateById(ncr);
+        nonconformityMapper.update(null, Wrappers.<Nonconformity>update()
+            .eq("tenant_code", ncr.getTenantCode()).eq("id", id)
+            .set("reviewed_by", null).set("reviewed_at", null));
+        updateDetailStatus(ncr, "OPEN");
+        AdministrationAuditLog log = new AdministrationAuditLog();
+        log.setId(UUID.randomUUID().toString());
+        log.setTenantCode(ncr.getTenantCode());
+        log.setModuleCode("NONCONFORMITY");
+        log.setOperation("REVOKE_APPROVAL");
+        log.setTargetCode(ncr.getNcrNo());
+        log.setSummary("撤销报废单审核，允许修改生产指令等明细");
+        log.setActor(TenantContext.actor());
+        log.setCreatedAt(LocalDateTime.now());
+        administrationAuditLogMapper.insert(log);
+        return toNonconformityResponse(ncr);
+    }
+
     @Transactional
     public NonconformityResponse updateNonconformity(String id, CreateManualNonconformityRequest request) {
         Nonconformity ncr = requireNcr(id);
@@ -176,11 +220,14 @@ public class NonconformityApplicationService {
         inspectionAccessScopeService.requireProcessAccess(request.processCode().trim());
         List<WorkOrder> workOrders = resolveManualWorkOrders(request);
         if ("EXCEL".equals(ncr.getSourceType())) {
+            if (request.details().stream().anyMatch(line -> !StringUtils.hasText(line.materialNo()))) {
+                throw new IllegalArgumentException("Excel 导入明细必须填写料号");
+            }
             for (int index = 0; index < workOrders.size(); index++) {
                 WorkOrder order = workOrders.get(index);
                 if (order == null) continue;
-                if (!ScrapWorkOrderMatcher.matches(request.details().get(index).internalProductNo(), order.getInternalProductNo())) {
-                    throw new IllegalArgumentException("生产指令厂内编号与 Excel 明细不一致");
+                if (!ScrapWorkOrderMatcher.matches(request.details().get(index).materialNo(), order.getInternalProductNo())) {
+                    throw new IllegalArgumentException("生产指令厂内编号与修正后的料号不一致");
                 }
                 if (order.getInputDate() == null || order.getInputDate().isAfter(request.detectionDate())) {
                     throw new IllegalArgumentException("生产指令输入时间缺失或晚于 Excel 表格时间");
@@ -464,7 +511,8 @@ public class NonconformityApplicationService {
             WorkOrder workOrder = workOrders.get(index);
             NonconformityDetail detail = newDetail(ncr, index + 1, workOrder, line.unit(), line.scrapQuantity(),
                 line.scrapReason(), line.remark());
-            detail.setInternalProductNo(StringUtils.hasText(line.internalProductNo())
+            detail.setInternalProductNo("EXCEL".equals(ncr.getSourceType())
+                ? line.materialNo().trim() : StringUtils.hasText(line.internalProductNo())
                 ? line.internalProductNo().trim() : workOrder == null ? null : workOrder.getInternalProductNo());
             detail.setMaterialNo(StringUtils.hasText(line.materialNo())
                 ? line.materialNo().trim() : workOrder == null ? null : workOrder.getMaterialNo());

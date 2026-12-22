@@ -19,10 +19,10 @@ test('regular scrap keeps its own factory and material numbers', () => {
   assert.equal(materialNo(ncr, detail), 'BC-SM00284')
 })
 
-test('editing imported scrap keeps the original matching key while correcting the material number', () => {
+test('editing imported scrap uses the corrected material number as the matching key', () => {
   assert.deepEqual(excelEditIdentifiers('43605', '43606'), { internalProductNo: '43606', materialNo: '43606' })
-  assert.deepEqual(excelEditIdentifiers('02PT43605A01', '43605'), {
-    internalProductNo: '02PT43605A01', materialNo: '43605'
+  assert.deepEqual(excelEditIdentifiers('02PT43605A01', '45145'), {
+    internalProductNo: '45145', materialNo: '45145'
   })
   assert.deepEqual(excelEditIdentifiers('', '43605'), { internalProductNo: '43605', materialNo: '43605' })
 })
