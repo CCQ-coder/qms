@@ -1236,12 +1236,12 @@ onBeforeUnmount(() => {
         <el-table-column v-if="summaryDimension === 'workOrderNo'" prop="bBoardPanelQuantity" label="B 板总 PNL" min-width="115" align="right" />
         <el-table-column prop="internalProductNo" label="厂内编号" min-width="160" />
         <el-table-column v-if="summaryDimension !== 'internalProductNo'" prop="pcbMaterialNo" label="料号" min-width="165" show-overflow-tooltip><template #default="scope">{{ scope.row.pcbMaterialNo || '—' }}</template></el-table-column>
-        <el-table-column prop="totalCount" label="检测总数" min-width="130" align="right" />
-        <el-table-column prop="goodCount" label="合格" min-width="110" align="right"><template #default="scope"><span class="good-text">{{ scope.row.goodCount }}</span></template></el-table-column>
-        <el-table-column prop="badCount" label="不合格" min-width="110" align="right"><template #default="scope"><span class="bad-text">{{ scope.row.badCount }}</span></template></el-table-column>
-        <el-table-column label="合格率" min-width="190"><template #default="scope"><el-progress :percentage="scope.row.passRate" :stroke-width="9" :color="scope.row.passRate >= 98.5 ? '#12b76a' : '#f79009'" /></template></el-table-column>
+        <el-table-column prop="totalCount" label="电测判定总数" min-width="130" align="right" />
+        <el-table-column prop="goodCount" label="PASS" min-width="110" align="right"><template #default="scope"><span class="good-text">{{ scope.row.goodCount }}</span></template></el-table-column>
+        <el-table-column prop="badCount" label="FAIL" min-width="110" align="right"><template #default="scope"><span class="bad-text">{{ scope.row.badCount }}</span></template></el-table-column>
+        <el-table-column label="电测通过率" min-width="190"><template #default="scope"><el-progress :percentage="scope.row.passRate" :stroke-width="9" :color="scope.row.passRate >= 98.5 ? '#12b76a' : '#f79009'" /></template></el-table-column>
       </paged-table>
-      <div v-if="!summaryError" class="summary-footnote">当前筛选结果：{{ filteredSummaryTotals.tested }} 板，合格 {{ filteredSummaryTotals.good }} 板，不合格 {{ filteredSummaryTotals.bad }} 板（按{{ summaryDimensionLabel }}汇总，共 {{ groupedDeviceSummary.length }} 组）。</div>
+      <div v-if="!summaryError" class="summary-footnote">当前筛选结果：电测判定总数 {{ filteredSummaryTotals.tested }} 板，PASS {{ filteredSummaryTotals.good }} 板，FAIL {{ filteredSummaryTotals.bad }} 板（按{{ summaryDimensionLabel }}汇总，共 {{ groupedDeviceSummary.length }} 组）。</div>
     </el-card>
 
     <el-card v-if="activePanel === 'summary'" shadow="never" class="content-card">

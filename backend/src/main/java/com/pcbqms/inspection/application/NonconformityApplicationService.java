@@ -61,7 +61,7 @@ public class NonconformityApplicationService {
 
     private static BigDecimal calculatedScrapArea(BigDecimal singlePcsArea, int quantity) {
         return singlePcsArea == null ? null
-            : singlePcsArea.multiply(BigDecimal.valueOf(quantity)).setScale(4, RoundingMode.HALF_UP);
+            : singlePcsArea.multiply(BigDecimal.valueOf(quantity)).setScale(4, RoundingMode.DOWN);
     }
 
     @Transactional

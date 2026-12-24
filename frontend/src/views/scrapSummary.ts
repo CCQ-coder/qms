@@ -1,5 +1,6 @@
 import type { Nonconformity, NonconformityDetail } from '../types/qms'
 import { factoryNo } from './nonconformityDetailDisplay.ts'
+import { scrapAreaFourPlaceUnits } from './scrapArea.ts'
 
 export type ScrapSummaryRow = {
   customerOrderNo: string
@@ -25,8 +26,15 @@ export function buildScrapSummaryRows(rows: Array<{ ncr: Nonconformity; detail: 
     const key = scrapSummaryKey(customerOrderNo, internalProductNo)
     const group = grouped.get(key) ?? { customerOrderNo, internalProductNo, scrapQuantity: 0, areaUnits: 0 }
     group.scrapQuantity += detail.scrapQuantity
-    const area = detail.scrapArea ?? (detail.singlePcsArea == null ? 0 : detail.singlePcsArea * detail.scrapQuantity)
-    group.areaUnits += Math.round(Number(area) * 10000)
+    const calculatedUnits = detail.singlePcsArea == null ? null
+      : scrapAreaFourPlaceUnits(detail.singlePcsArea, detail.scrapQuantity)
+    const storedUnits = detail.scrapArea == null ? null : Math.round(Number(detail.scrapArea) * 10_000)
+    // An unedited Excel area that exactly matches the rounded ERP calculation
+    // can be shown with ERP's four-place truncation. Keep other source values.
+    const roundedImport = ncr.sourceType === 'EXCEL' && detail.manuallyAdjusted !== true
+      && calculatedUnits != null && storedUnits === Math.round(calculatedUnits)
+    group.areaUnits += roundedImport ? Math.trunc(calculatedUnits)
+      : storedUnits ?? (calculatedUnits == null ? 0 : Math.trunc(calculatedUnits))
     grouped.set(key, group)
   }
   return [...grouped.values()].map(({ areaUnits, ...group }) => ({ ...group, scrapArea: areaUnits / 10000 }))

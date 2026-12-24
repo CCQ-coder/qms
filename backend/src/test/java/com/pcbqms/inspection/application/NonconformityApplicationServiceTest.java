@@ -517,6 +517,7 @@ class NonconformityApplicationServiceTest {
         assertThat(response.details()).hasSize(1);
         assertThat(response.details().getFirst().layerCount()).isEqualTo(4);
         assertThat(response.details().getFirst().scrapArea()).isEqualByComparingTo("1.00");
+        assertThat(response.details().getFirst().manuallyAdjusted()).isTrue();
         verify(inspectionAccessScopeService).requireProcessAccess("FQC");
         verify(nonconformityDetailMapper).insert(any(NonconformityDetail.class));
     }
@@ -535,7 +536,7 @@ class NonconformityApplicationServiceTest {
         assertThat(response.workOrderNo()).isNull();
         assertThat(response.details().getFirst().internalProductNo()).isEqualTo("12893");
         assertThat(response.details().getFirst().materialNo()).isEqualTo("12893a");
-        assertThat(response.details().getFirst().scrapArea()).isEqualByComparingTo("0.0718");
+        assertThat(response.details().getFirst().scrapArea()).isEqualByComparingTo("0.0717");
         verify(workOrderMapper, never()).selectOne(any());
     }
 

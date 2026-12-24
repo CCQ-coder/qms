@@ -18,6 +18,7 @@ public record NonconformityDetailResponse(
     BigDecimal singlePcsArea,
     Integer scrapQuantity,
     BigDecimal scrapArea,
+    Boolean manuallyAdjusted,
     String scrapReason,
     String remark,
     String status
@@ -36,6 +37,6 @@ public record NonconformityDetailResponse(
             detail.getProcessName(), detail.getUnit(),
             workOrder != null && workOrder.getSinglePcsArea() != null
                 ? workOrder.getSinglePcsArea() : detail.getSinglePcsArea(), detail.getScrapQuantity(),
-            detail.getScrapArea(), detail.getScrapReason(), detail.getRemark(), detail.getStatus());
+            detail.getScrapArea(), detail.getManuallyAdjusted(), detail.getScrapReason(), detail.getRemark(), detail.getStatus());
     }
 }

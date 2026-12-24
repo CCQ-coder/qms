@@ -10,6 +10,7 @@ import { moveColumn } from './nonconformityColumns'
 import { canReviewNonconformities, reviewCandidates } from './nonconformityBatchReview'
 import { finishedTestProcess, responsibleDepartmentForProcess } from './nonconformityForm'
 import { excelEditIdentifiers, factoryNo, materialNo } from './nonconformityDetailDisplay'
+import { truncatedScrapArea } from './scrapArea'
 import ScrapImportPanel from './ScrapImportPanel.vue'
 import type { ManualNonconformityInput, Nonconformity, NonconformityDetail, ProcessMaster, WorkOrder } from '@/types/qms'
 
@@ -68,7 +69,7 @@ function canEditDetail(line?: NonconformityDetail) {
 }
 const detailEditable = computed(() => canEditDetail(selectedLine.value))
 const calculatedScrapArea = computed(() => selectedLine.value?.singlePcsArea == null || !Number.isInteger(detailForm.scrapQuantity)
-  ? '—' : (selectedLine.value.singlePcsArea * detailForm.scrapQuantity).toFixed(4))
+  ? '—' : truncatedScrapArea(selectedLine.value.singlePcsArea, detailForm.scrapQuantity).toFixed(4))
 type ManualLineDraft = Omit<ManualNonconformityInput['details'][number], 'layerCount' | 'singlePcsArea' | 'scrapArea'> & {
   layerCount: string; singlePcsArea: string; scrapArea: string; displayFactoryNo?: string; displayMaterialNo?: string; customerOrderNo?: string
 }
@@ -146,7 +147,7 @@ function selectManualWorkOrder(line: ManualLineDraft) {
 
 function updateManualArea(line: ManualLineDraft) {
   if (line.singlePcsArea && Number.isInteger(line.scrapQuantity) && line.scrapQuantity > 0)
-    line.scrapArea = (Number(line.singlePcsArea) * line.scrapQuantity).toFixed(4)
+    line.scrapArea = truncatedScrapArea(Number(line.singlePcsArea), line.scrapQuantity).toFixed(4)
 }
 
 function openManualDialog() {

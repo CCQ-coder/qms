@@ -59,7 +59,7 @@ onMounted(() => { void load() })
 
 <template>
   <el-card shadow="never" class="content-card">
-    <template #header><div class="card-header"><span>报废汇总表</span><div class="ncr-card-actions"><span class="helper-text">按订单编号和厂内编号汇总；报废率 = 报废总面积 ÷ 总投料面积</span><el-button link type="primary" @click="load">刷新</el-button></div></div></template>
+    <template #header><div class="card-header"><span>报废汇总表</span><div class="ncr-card-actions"><span class="helper-text">按订单编号和厂内编号汇总；计算面积直接舍去至 4 位；报废率 = 报废总面积 ÷ 总投料面积</span><el-button link type="primary" @click="load">刷新</el-button></div></div></template>
     <div class="report-filter ncr-details-filter">
       <el-input v-model="filters.ncrNo" clearable placeholder="单据编号" aria-label="单据编号" />
       <el-date-picker v-model="filters.dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="检测开始日期" end-placeholder="检测结束日期" clearable />

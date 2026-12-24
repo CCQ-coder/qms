@@ -301,6 +301,7 @@ export type NonconformityDetail = {
   singlePcsArea?: number
   scrapQuantity: number
   scrapArea?: number
+  manuallyAdjusted?: boolean
   scrapReason?: string
   remark?: string
   status: string

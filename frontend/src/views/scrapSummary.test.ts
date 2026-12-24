@@ -52,3 +52,27 @@ test('calculates scrap rate from the material area of the same order and factory
   assert.equal(result[1].scrapRate, null)
   assert.equal(withScrapRates(rows, new Map([[scrapSummaryKey('PI-1', '02PT1'), 0]]))[0].scrapRate, null)
 })
+
+test('uses precise ERP unit area and truncates each imported line while preserving its source value', () => {
+  const imported = row('DD10004987', '44600', 24, 1.5852, { sourceType: 'EXCEL' })
+  imported.detail.singlePcsArea = 0.066049
+  imported.detail.workOrderInternalProductNo = '03PH44600A01'
+
+  const summary = buildScrapSummaryRows([imported])
+  const withRate = withScrapRates(summary, new Map([[scrapSummaryKey('DD10004987', '03PH44600A01'), 1.5851]]))
+
+  assert.equal(imported.detail.scrapArea, 1.5852)
+  assert.deepEqual(summary, [{ customerOrderNo: 'DD10004987', internalProductNo: '03PH44600A01',
+    scrapQuantity: 24, scrapArea: 1.5851 }])
+  assert.equal(withRate[0].scrapRate, 100)
+})
+
+test('keeps manually adjusted and independently supplied Excel areas', () => {
+  const adjusted = row('DD-1', '44600', 24, 1.5852, { sourceType: 'EXCEL' })
+  adjusted.detail.singlePcsArea = 0.066049
+  adjusted.detail.manuallyAdjusted = true
+  const supplied = row('DD-2', '44600', 24, 1.584, { sourceType: 'EXCEL' })
+  supplied.detail.singlePcsArea = 0.066049
+
+  assert.deepEqual(buildScrapSummaryRows([adjusted, supplied]).map((item) => item.scrapArea), [1.5852, 1.584])
+})
