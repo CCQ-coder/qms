@@ -29,6 +29,71 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.access.AccessDeniedException;
 
 class FinishedTestDeviceSummaryServiceTest {
+    @Test
+    void manuallyResetCounterStartsANewRoundEvenWhenTheCountEqualsThePreviousRound() throws Exception {
+        TenantContext.set("customer-b", "admin");
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        WorkOrderMapper orders = mock(WorkOrderMapper.class);
+        WorkOrder order = new WorkOrder();
+        order.setWorkOrderNo("26110294");
+        when(orders.selectList(any())).thenReturn(List.of(order));
+        when(jdbc.query(any(String.class), org.mockito.ArgumentMatchers.<RowMapper<FinishedTestDeviceSummaryService.Sample>>any(),
+            eq("customer-b"))).thenAnswer(call -> {
+                if (!call.getArgument(0, String.class).contains("ZHONGBO_TEST_REPORT")) return List.of();
+                RowMapper<FinishedTestDeviceSummaryService.Sample> mapper = call.getArgument(1);
+                java.sql.ResultSet before = mock(java.sql.ResultSet.class);
+                java.sql.ResultSet after = mock(java.sql.ResultSet.class);
+                for (var row : List.of(before, after)) {
+                    when(row.getString("equipment_id")).thenReturn("ZBX-1");
+                    when(row.getString("material_no")).thenReturn("42379");
+                    when(row.getString("work_order_no")).thenReturn("26110294");
+                    when(row.getLong("tested")).thenReturn(1L);
+                }
+                when(before.getString("id")).thenReturn("before");
+                when(before.getTimestamp("device_time")).thenReturn(java.sql.Timestamp.valueOf("2026-11-14 19:20:09"));
+                when(after.getString("id")).thenReturn("after");
+                when(after.getTimestamp("device_time")).thenReturn(java.sql.Timestamp.valueOf("2026-11-18 16:14:54"));
+                when(after.getBoolean("counter_reset")).thenReturn(true);
+                return List.of(mapper.mapRow(before, 0), mapper.mapRow(after, 1));
+            });
+
+        var summaries = new FinishedTestDeviceSummaryService(jdbc, orders,
+            mock(InspectionAccessScopeService.class)).listSummary();
+
+        assertThat(summaries).extracting(row -> row.inspectionDate() + ":" + row.totalCount() + ":" + row.badCount())
+            .containsExactly("2026-11-18:1:0", "2026-11-14:1:0");
+    }
+
+    @Test
+    void correctedUnapprovedRecordCanBeReboundAndItsSettlementIsRebuilt() throws Exception {
+        TenantContext.set("customer-b", "admin");
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        WorkOrderMapper orders = mock(WorkOrderMapper.class);
+        WorkOrder target = new WorkOrder();
+        target.setWorkOrderNo("WO-2");
+        when(orders.selectOne(any())).thenReturn(target);
+        when(orders.selectList(any())).thenReturn(List.of());
+        when(jdbc.query(contains("DATE(device_time)"),
+            org.mockito.ArgumentMatchers.<RowMapper<FinishedTestDeviceSummaryService.Binding>>any(),
+            eq("z1"), eq("customer-b"))).thenAnswer(call -> {
+                java.sql.ResultSet row = mock(java.sql.ResultSet.class);
+                when(row.getString("work_order_no")).thenReturn("WO-1");
+                when(row.getDate("detection_date")).thenReturn(java.sql.Date.valueOf("2026-11-14"));
+                when(row.getBoolean("manually_corrected")).thenReturn(true);
+                RowMapper<FinishedTestDeviceSummaryService.Binding> mapper = call.getArgument(1);
+                return List.of(mapper.mapRow(row, 0));
+            });
+        when(jdbc.queryForObject(contains("qms_finished_test_settlement"), eq(Integer.class),
+            eq("z1"), eq("customer-b"), eq("WO-1"))).thenReturn(1);
+        when(jdbc.update(contains("UPDATE qms_equipment_telemetry"), eq("WO-2"), eq("z1"),
+            eq("customer-b"), eq("WO-1"))).thenReturn(1);
+
+        var service = new FinishedTestDeviceSummaryService(jdbc, orders, mock(InspectionAccessScopeService.class));
+
+        assertThat(service.bindZhongboWorkOrder("z1", "WO-2")).isEqualTo("WO-2");
+        verify(jdbc).update(contains("DELETE settlement"), eq("z1"), eq("customer-b"), eq("WO-1"));
+    }
+
     @AfterEach
     void clearTenant() { TenantContext.clear(); }
 
@@ -466,7 +531,7 @@ class FinishedTestDeviceSummaryServiceTest {
         when(orders.selectOne(any())).thenReturn(target);
         when(jdbc.query(any(String.class), org.mockito.ArgumentMatchers.<RowMapper<FinishedTestDeviceSummaryService.Binding>>any(),
             eq("z1"), eq("customer-a"))).thenReturn(List.of(
-                new FinishedTestDeviceSummaryService.Binding("WO-1", LocalDate.of(2026, 11, 3))));
+                new FinishedTestDeviceSummaryService.Binding("WO-1", LocalDate.of(2026, 11, 3), true)));
         when(jdbc.queryForObject(any(String.class), eq(Integer.class), eq("customer-a"), eq("customer-a"),
             eq("WO-1"), eq(LocalDate.of(2026, 11, 3)))).thenReturn(1);
 

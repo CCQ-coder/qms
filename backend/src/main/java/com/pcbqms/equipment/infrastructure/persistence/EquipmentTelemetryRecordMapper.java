@@ -45,6 +45,7 @@ public interface EquipmentTelemetryRecordMapper {
                source_record_no, deduplication_key, raw_payload, created_at
         FROM qms_equipment_telemetry
         WHERE tenant_code = #{tenantCode}
+          AND COALESCE(JSON_EXTRACT(raw_payload, '$.attributes.qmsHidden') = TRUE, FALSE) = FALSE
           AND (tenant_code <> 'customer-b' OR event_type NOT IN ('FLYING_PROBE_TEST_COUNTERS', 'ZHONGBO_TEST_REPORT')
                OR device_time >= '2026-10-16')
         ORDER BY received_at DESC
@@ -61,6 +62,7 @@ public interface EquipmentTelemetryRecordMapper {
         <if test="includeTotal">, COUNT(*) OVER() AS total_count</if>
         FROM qms_equipment_telemetry
         WHERE tenant_code = #{tenantCode}
+          AND COALESCE(JSON_EXTRACT(raw_payload, '$.attributes.qmsHidden') = TRUE, FALSE) = FALSE
           AND EXISTS (SELECT 1 FROM qms_equipment equipment
                       WHERE equipment.id = qms_equipment_telemetry.equipment_id
                         AND equipment.tenant_code = qms_equipment_telemetry.tenant_code)

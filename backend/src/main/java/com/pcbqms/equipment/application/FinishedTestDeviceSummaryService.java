@@ -33,7 +33,12 @@ public class FinishedTestDeviceSummaryService {
     private final InspectionAccessScopeService accessScopeService;
 
     public record Sample(String id, String equipmentId, String materialNo, String workOrderNo,
-                         LocalDateTime deviceTime, long tested, long bad, boolean cumulative) { }
+                         LocalDateTime deviceTime, long tested, long bad, boolean cumulative, boolean counterReset) {
+        public Sample(String id, String equipmentId, String materialNo, String workOrderNo,
+                      LocalDateTime deviceTime, long tested, long bad, boolean cumulative) {
+            this(id, equipmentId, materialNo, workOrderNo, deviceTime, tested, bad, cumulative, false);
+        }
+    }
 
     public record Summary(LocalDate inspectionDate, String workOrderNo, String internalProductNo,
                           String pcbMaterialNo, long totalCount, long goodCount, long badCount, double passRate) { }
@@ -64,7 +69,9 @@ public class FinishedTestDeviceSummaryService {
     public record DailyMaterialBadBoards(String date, List<MaterialBadCount> materials) { }
     private record Attributed(Sample sample, WorkOrder order, long tested, long bad) { }
 
-    record Binding(String workOrderNo, LocalDate detectionDate) { }
+    record Binding(String workOrderNo, LocalDate detectionDate, boolean manuallyCorrected) {
+        Binding(String workOrderNo, LocalDate detectionDate) { this(workOrderNo, detectionDate, false); }
+    }
 
     public List<Summary> listSummary() {
         accessScopeService.requireProcessAccess("FQC");
@@ -215,10 +222,14 @@ public class FinishedTestDeviceSummaryService {
             .eq(WorkOrder::getTenantCode, tenant).eq(WorkOrder::getWorkOrderNo, requestedWorkOrderNo.trim()));
         if (order == null) throw new IllegalArgumentException("当前租户不存在所选生产指令");
         List<Binding> current = jdbcTemplate.query("""
-            SELECT work_order_no, DATE(device_time) AS detection_date FROM qms_equipment_telemetry
+            SELECT work_order_no, DATE(device_time) AS detection_date,
+                   COALESCE(JSON_EXTRACT(raw_payload, '$.attributes.qmsManualCorrection') = TRUE, FALSE) AS manually_corrected
+            FROM qms_equipment_telemetry
             WHERE id = ? AND tenant_code = ? AND event_type = 'ZHONGBO_TEST_REPORT'
+              AND COALESCE(JSON_EXTRACT(raw_payload, '$.attributes.qmsHidden') = TRUE, FALSE) = FALSE
+            FOR UPDATE
             """, (rs, row) -> new Binding(rs.getString("work_order_no"),
-                rs.getDate("detection_date").toLocalDate()), telemetryId, tenant);
+                rs.getDate("detection_date").toLocalDate(), rs.getBoolean("manually_corrected")), telemetryId, tenant);
         if (current.isEmpty()) throw new IllegalArgumentException("当前租户不存在此设备记录");
         Binding binding = current.getFirst();
         if (order.getWorkOrderNo().equals(binding.workOrderNo())) return order.getWorkOrderNo();
@@ -235,7 +246,18 @@ public class FinishedTestDeviceSummaryService {
                 throw new IllegalArgumentException("原生产指令的不良品处置单已审核，不能更改关联");
             }
             if (hasSettlement(telemetryId, tenant, binding.workOrderNo())) {
-                throw new IllegalArgumentException("该设备记录已有结算数据，不能更改关联");
+                if (!binding.manuallyCorrected()) {
+                    throw new IllegalArgumentException("该设备记录已有结算数据，不能更改关联");
+                }
+                // An explicit data correction may invalidate a snapshot, while approval protection above still applies.
+                jdbcTemplate.update("""
+                    DELETE settlement FROM qms_finished_test_settlement settlement
+                    JOIN qms_equipment_telemetry telemetry
+                      ON telemetry.tenant_code COLLATE utf8mb4_0900_ai_ci = settlement.tenant_code COLLATE utf8mb4_0900_ai_ci
+                     AND UPPER(TRIM(telemetry.material_no)) COLLATE utf8mb4_0900_ai_ci = settlement.material_key COLLATE utf8mb4_0900_ai_ci
+                     AND telemetry.device_time BETWEEN settlement.first_detection_at AND settlement.last_detection_at
+                    WHERE telemetry.id = ? AND telemetry.tenant_code = ? AND settlement.work_order_no = ?
+                    """, telemetryId, tenant, binding.workOrderNo());
             }
         }
         int updated = jdbcTemplate.update("""
@@ -244,6 +266,7 @@ public class FinishedTestDeviceSummaryService {
               AND work_order_no <=> ?
             """, order.getWorkOrderNo(), telemetryId, tenant, binding.workOrderNo());
         if (updated != 1) throw new IllegalArgumentException("设备记录关联已变化，请刷新后重试");
+        if (binding.manuallyCorrected()) settleIdleMaterials(LocalDateTime.now());
         return order.getWorkOrderNo();
     }
 
@@ -328,17 +351,20 @@ public class FinishedTestDeviceSummaryService {
         samples.addAll(jdbcTemplate.query("""
             SELECT telemetry.id, telemetry.equipment_id, telemetry.material_no, telemetry.work_order_no, telemetry.device_time,
                    CAST(JSON_UNQUOTE(JSON_EXTRACT(telemetry.raw_payload, '$.attributes.PanelsTested')) AS UNSIGNED) AS tested,
-                   CAST(JSON_UNQUOTE(JSON_EXTRACT(telemetry.raw_payload, '$.attributes.ErrorTested')) AS UNSIGNED) AS bad
+                   CAST(JSON_UNQUOTE(JSON_EXTRACT(telemetry.raw_payload, '$.attributes.ErrorTested')) AS UNSIGNED) AS bad,
+                   COALESCE(JSON_EXTRACT(telemetry.raw_payload, '$.attributes.qmsCounterReset') = TRUE, FALSE) AS counter_reset
             FROM qms_equipment_telemetry telemetry
             JOIN qms_equipment equipment
               ON equipment.id COLLATE utf8mb4_0900_ai_ci = telemetry.equipment_id COLLATE utf8mb4_0900_ai_ci
              AND equipment.tenant_code COLLATE utf8mb4_0900_ai_ci = telemetry.tenant_code COLLATE utf8mb4_0900_ai_ci
             WHERE telemetry.tenant_code = ? AND telemetry.event_type = 'ZHONGBO_TEST_REPORT'
               AND telemetry.manual_binding_disabled = FALSE
+              AND COALESCE(JSON_EXTRACT(telemetry.raw_payload, '$.attributes.qmsHidden') = TRUE, FALSE) = FALSE
               AND equipment.equipment_type = '成品测试设备'
             """, (rs, row) -> new Sample(rs.getString("id"), rs.getString("equipment_id"),
                 rs.getString("material_no"), rs.getString("work_order_no"),
-                rs.getTimestamp("device_time").toLocalDateTime(), rs.getLong("tested"), rs.getLong("bad"), true), tenant));
+                rs.getTimestamp("device_time").toLocalDateTime(), rs.getLong("tested"), rs.getLong("bad"), true,
+                rs.getBoolean("counter_reset")), tenant));
         return "customer-b".equals(tenant) ? samples.stream()
             .filter(sample -> sample.cumulative() || !sample.deviceTime().isBefore(LocalDate.of(2026, 10, 16).atStartOfDay()))
             .toList() : samples;
@@ -483,7 +509,7 @@ public class FinishedTestDeviceSummaryService {
             if (sample.cumulative()) {
                 String counterKey = sample.equipmentId() + "\u0000" + materialKey(sample.materialNo());
                 long[] last = previous.put(counterKey, new long[] {tested, bad});
-                if (last != null && sample.tested() >= last[0]) {
+                if (last != null && !sample.counterReset() && sample.tested() >= last[0]) {
                     tested = sample.tested() - last[0];
                     // A lower bad count can reclassify an earlier board without resetting the tested counter.
                     bad = sample.bad() - last[1];

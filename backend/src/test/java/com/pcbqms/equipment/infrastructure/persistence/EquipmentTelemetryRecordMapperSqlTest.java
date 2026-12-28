@@ -10,6 +10,13 @@ import org.junit.jupiter.api.Test;
 
 class EquipmentTelemetryRecordMapperSqlTest {
     @Test
+    void hiddenTelemetryIsExcludedBeforeHistoryCountingAndPaging() {
+        assertThat(historySql("FINISHED_TEST"))
+            .contains("COALESCE(JSON_EXTRACT(raw_payload, '$.attributes.qmsHidden') = TRUE, FALSE) = FALSE",
+                "COUNT(*) OVER()", "LIMIT ? OFFSET ?");
+    }
+
+    @Test
     void flyingProbeHistoryOrdersAndPagesByDeviceTime() {
         String sql = historySql("FLYING_PROBE_TEST_COUNTERS");
 
