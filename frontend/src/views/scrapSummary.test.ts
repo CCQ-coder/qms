@@ -53,7 +53,7 @@ test('calculates scrap rate from the material area of the same order and factory
   assert.equal(withScrapRates(rows, new Map([[scrapSummaryKey('PI-1', '02PT1'), 0]]))[0].scrapRate, null)
 })
 
-test('uses precise ERP unit area and truncates each imported line while preserving its source value', () => {
+test('uses precise ERP unit area and truncates the summary while preserving its source value', () => {
   const imported = row('DD10004987', '44600', 24, 1.5852, { sourceType: 'EXCEL' })
   imported.detail.singlePcsArea = 0.066049
   imported.detail.workOrderInternalProductNo = '03PH44600A01'
@@ -75,4 +75,40 @@ test('keeps manually adjusted and independently supplied Excel areas', () => {
   supplied.detail.singlePcsArea = 0.066049
 
   assert.deepEqual(buildScrapSummaryRows([adjusted, supplied]).map((item) => item.scrapArea), [1.5852, 1.584])
+})
+
+test('truncates the precise combined area once rather than truncating each imported line', () => {
+  const records = [row('PI10103871', '02PH45190A01', 3, 0.0740, { sourceType: 'EXCEL' }),
+    row('PI10103871', '02PH45190A01', 4, 0.0987, { sourceType: 'EXCEL' }),
+    row('PI10103871', '02PH45190A01', 5, 0.1233, { sourceType: 'EXCEL' })]
+  records.forEach(record => { record.detail.singlePcsArea = 0.02466975 })
+
+  const [summary] = buildScrapSummaryRows(records)
+
+  assert.equal(summary.scrapQuantity, 12)
+  assert.equal(summary.scrapArea.toFixed(4), '0.2960')
+  assert.deepEqual(records.map(record => record.detail.scrapArea), [0.0740, 0.0987, 0.1233])
+})
+
+test('split automatically calculated lines have the same total as one combined line', () => {
+  const records = [3, 4, 5].map(quantity => {
+    const record = row('PI10103871', '02PH45190A01', quantity, Math.trunc(0.02466975 * quantity * 10000) / 10000)
+    record.detail.singlePcsArea = 0.02466975
+    return record
+  })
+  const combined = row('PI10103871', '02PH45190A01', 12, 0.2960)
+  combined.detail.singlePcsArea = 0.02466975
+
+  assert.equal(buildScrapSummaryRows(records)[0].scrapArea.toFixed(4), '0.2960')
+  assert.deepEqual(buildScrapSummaryRows(records), buildScrapSummaryRows([combined]))
+})
+
+test('quantity edits retain precise calculation even when marked manually adjusted', () => {
+  const edited = row('PI10103871', '02PH45190A01', 1, 0.0246, { sourceType: 'EXCEL' })
+  edited.detail.singlePcsArea = 0.02466975
+  edited.detail.manuallyAdjusted = true
+  const imported = row('PI10103871', '02PH45190A01', 11, 0.2713, { sourceType: 'EXCEL' })
+  imported.detail.singlePcsArea = 0.02466975
+
+  assert.equal(buildScrapSummaryRows([edited, imported])[0].scrapArea.toFixed(4), '0.2960')
 })

@@ -1,6 +1,5 @@
 import type { Nonconformity, NonconformityDetail } from '../types/qms'
 import { factoryNo } from './nonconformityDetailDisplay.ts'
-import { scrapAreaFourPlaceUnits } from './scrapArea.ts'
 
 export type ScrapSummaryRow = {
   customerOrderNo: string
@@ -18,26 +17,27 @@ export const scrapSummaryKey = (customerOrderNo: string, internalProductNo: stri
   JSON.stringify([customerOrderNo, internalProductNo])
 
 export function buildScrapSummaryRows(rows: Array<{ ncr: Nonconformity; detail: NonconformityDetail }>): ScrapSummaryRow[] {
-  const grouped = new Map<string, { customerOrderNo: string; internalProductNo: string; scrapQuantity: number; areaUnits: number }>()
+  const grouped = new Map<string, { customerOrderNo: string; internalProductNo: string; scrapQuantity: number; areaUnits: bigint }>()
   for (const { ncr, detail } of rows) {
     if (ncr.status === 'CANCELLED' || ncr.dispositionMethod !== 'SCRAP') continue
     const customerOrderNo = detail.customerOrderNo?.trim() ?? ''
     const internalProductNo = factoryNo(ncr, detail)?.trim() ?? ''
     const key = scrapSummaryKey(customerOrderNo, internalProductNo)
-    const group = grouped.get(key) ?? { customerOrderNo, internalProductNo, scrapQuantity: 0, areaUnits: 0 }
+    const group = grouped.get(key) ?? { customerOrderNo, internalProductNo, scrapQuantity: 0, areaUnits: 0n }
     group.scrapQuantity += detail.scrapQuantity
+    // Keep eight-place integer units until the complete order/factory total is known.
     const calculatedUnits = detail.singlePcsArea == null ? null
-      : scrapAreaFourPlaceUnits(detail.singlePcsArea, detail.scrapQuantity)
-    const storedUnits = detail.scrapArea == null ? null : Math.round(Number(detail.scrapArea) * 10_000)
-    // An unedited Excel area that exactly matches the rounded ERP calculation
-    // can be shown with ERP's four-place truncation. Keep other source values.
-    const roundedImport = ncr.sourceType === 'EXCEL' && detail.manuallyAdjusted !== true
-      && calculatedUnits != null && storedUnits === Math.round(calculatedUnits)
-    group.areaUnits += roundedImport ? Math.trunc(calculatedUnits)
-      : storedUnits ?? (calculatedUnits == null ? 0 : Math.trunc(calculatedUnits))
+      : BigInt(Math.round(Number(detail.singlePcsArea) * 100_000_000)) * BigInt(detail.scrapQuantity)
+    const storedUnits = detail.scrapArea == null ? null : BigInt(Math.round(Number(detail.scrapArea) * 100_000_000))
+    // Quantity edits also set manuallyAdjusted. A stored truncated calculation is still derived.
+    const derivedArea = calculatedUnits != null
+      && (storedUnits == null || storedUnits === calculatedUnits
+        || storedUnits === calculatedUnits / 10_000n * 10_000n
+        || detail.manuallyAdjusted !== true && storedUnits === (calculatedUnits + 5_000n) / 10_000n * 10_000n)
+    group.areaUnits += derivedArea ? calculatedUnits : storedUnits ?? calculatedUnits ?? 0n
     grouped.set(key, group)
   }
-  return [...grouped.values()].map(({ areaUnits, ...group }) => ({ ...group, scrapArea: areaUnits / 10000 }))
+  return [...grouped.values()].map(({ areaUnits, ...group }) => ({ ...group, scrapArea: Number(areaUnits / 10_000n) / 10000 }))
 }
 
 export function withScrapRates(rows: ScrapSummaryRow[], materialAreas: ReadonlyMap<string, number>): ScrapSummaryWithRate[] {

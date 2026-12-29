@@ -213,6 +213,11 @@ public class FinishedTestDeviceSummaryService {
 
     @Transactional
     public String bindZhongboWorkOrder(String telemetryId, String requestedWorkOrderNo) {
+        return bindZhongboWorkOrder(telemetryId, requestedWorkOrderNo, true);
+    }
+
+    @Transactional
+    public String bindZhongboWorkOrder(String telemetryId, String requestedWorkOrderNo, boolean rebuildSettlement) {
         accessScopeService.requireSupervisorOrAdministrator();
         if (!StringUtils.hasText(requestedWorkOrderNo) || requestedWorkOrderNo.trim().length() > 80) {
             throw new IllegalArgumentException("请选择有效的生产指令");
@@ -232,6 +237,7 @@ public class FinishedTestDeviceSummaryService {
                 rs.getDate("detection_date").toLocalDate(), rs.getBoolean("manually_corrected")), telemetryId, tenant);
         if (current.isEmpty()) throw new IllegalArgumentException("当前租户不存在此设备记录");
         Binding binding = current.getFirst();
+        boolean correctionAllowed = "customer-b".equals(tenant) || binding.manuallyCorrected();
         if (order.getWorkOrderNo().equals(binding.workOrderNo())) return order.getWorkOrderNo();
         if (StringUtils.hasText(binding.workOrderNo())) {
             Integer approved = jdbcTemplate.queryForObject("""
@@ -246,10 +252,10 @@ public class FinishedTestDeviceSummaryService {
                 throw new IllegalArgumentException("原生产指令的不良品处置单已审核，不能更改关联");
             }
             if (hasSettlement(telemetryId, tenant, binding.workOrderNo())) {
-                if (!binding.manuallyCorrected()) {
+                if (!correctionAllowed) {
                     throw new IllegalArgumentException("该设备记录已有结算数据，不能更改关联");
                 }
-                // An explicit data correction may invalidate a snapshot, while approval protection above still applies.
+                // Manual corrections invalidate the derived snapshot; approved dispositions stay protected.
                 jdbcTemplate.update("""
                     DELETE settlement FROM qms_finished_test_settlement settlement
                     JOIN qms_equipment_telemetry telemetry
@@ -266,7 +272,7 @@ public class FinishedTestDeviceSummaryService {
               AND work_order_no <=> ?
             """, order.getWorkOrderNo(), telemetryId, tenant, binding.workOrderNo());
         if (updated != 1) throw new IllegalArgumentException("设备记录关联已变化，请刷新后重试");
-        if (binding.manuallyCorrected()) settleIdleMaterials(LocalDateTime.now());
+        if (correctionAllowed && rebuildSettlement) settleIdleMaterials(LocalDateTime.now());
         return order.getWorkOrderNo();
     }
 

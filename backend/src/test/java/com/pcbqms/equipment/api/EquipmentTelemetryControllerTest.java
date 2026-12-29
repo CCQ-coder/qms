@@ -29,6 +29,30 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class EquipmentTelemetryControllerTest {
+    @Test
+    void zhongboBatchRebuildsSettlementsOnceAfterAllSuccessfulBindings() {
+        TenantContext.set("customer-b", "admin");
+        var summary = mock(FinishedTestDeviceSummaryService.class);
+        var jdbc = mock(JdbcTemplate.class);
+        for (String id : List.of("z1", "z2", "z3")) {
+            when(jdbc.queryForList(any(String.class), eq(String.class), eq(id), eq("customer-b")))
+                .thenReturn(List.of("ZHONGBO_TEST_REPORT"));
+        }
+        var controller = new EquipmentTelemetryController(mock(GatewayIntegrationAuthentication.class),
+            mock(EquipmentTelemetryApplicationService.class), mock(EquipmentTelemetryQueryApplicationService.class),
+            summary, mock(FlyingProbeInspectionProjectionService.class), mock(InspectionAccessScopeService.class), jdbc);
+
+        var result = controller.batchWorkOrder(new EquipmentTelemetryController.BatchWorkOrderRequest(
+            List.of("z1", "z2", "z3"), "BIND", "26120471")).data();
+
+        assertThat(result.changed()).isEqualTo(3);
+        assertThat(result.skipped()).isZero();
+        for (String id : List.of("z1", "z2", "z3")) {
+            verify(summary).bindZhongboWorkOrder(id, "26120471", false);
+        }
+        verify(summary).settleIdleMaterials(any(java.time.LocalDateTime.class));
+    }
+
     @AfterEach
     void clearTenant() { TenantContext.clear(); }
 

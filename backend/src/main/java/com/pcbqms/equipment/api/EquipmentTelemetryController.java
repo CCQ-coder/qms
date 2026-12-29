@@ -62,6 +62,7 @@ public class EquipmentTelemetryController {
         int changed = 0, skipped = 0, failed = 0;
         List<String> reasons = new ArrayList<>();
         Set<String> runKeys = new LinkedHashSet<>();
+        boolean zhongboBound = false;
         for (String id : new LinkedHashSet<>(request.telemetryIds())) {
             try {
                 List<String> types = jdbcTemplate.queryForList("""
@@ -74,7 +75,8 @@ public class EquipmentTelemetryController {
                     } else flyingProbeProjectionService.unbindManually(id);
                 } else if ("ZHONGBO_TEST_REPORT".equals(types.getFirst())) {
                     if ("BIND".equals(request.action())) {
-                        finishedTestDeviceSummaryService.bindZhongboWorkOrder(id, request.workOrderNo());
+                        finishedTestDeviceSummaryService.bindZhongboWorkOrder(id, request.workOrderNo(), false);
+                        zhongboBound = true;
                     } else finishedTestDeviceSummaryService.unbindZhongboWorkOrder(id);
                 } else throw new IllegalArgumentException("此设备类型不支持关联生产指令");
                 changed++;
@@ -92,6 +94,12 @@ public class EquipmentTelemetryController {
         for (String runKey : runKeys) {
             try { flyingProbeProjectionService.wakeManuallyBoundRun(runKey); }
             catch (RuntimeException ignored) { /* The scheduled retry will process this run. */ }
+        }
+        if (zhongboBound) {
+            try { finishedTestDeviceSummaryService.settleIdleMaterials(LocalDateTime.now()); }
+            catch (RuntimeException exception) {
+                log.warn("众博信批量关联后的结算重算失败，等待定时任务重试", exception);
+            }
         }
         return ApiResponse.of(new BatchWorkOrderResult(changed, skipped, failed, reasons));
     }

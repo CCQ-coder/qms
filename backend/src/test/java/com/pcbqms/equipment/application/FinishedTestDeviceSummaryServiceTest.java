@@ -64,9 +64,10 @@ class FinishedTestDeviceSummaryServiceTest {
             .containsExactly("2026-11-18:1:0", "2026-11-14:1:0");
     }
 
-    @Test
-    void correctedUnapprovedRecordCanBeReboundAndItsSettlementIsRebuilt() throws Exception {
-        TenantContext.set("customer-b", "admin");
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"customer-b,false", "customer-b,true", "customer-a,true"})
+    void settledUnapprovedRecordCanBeReboundAndItsSettlementIsRebuilt(String tenant, boolean corrected) throws Exception {
+        TenantContext.set(tenant, "admin");
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         WorkOrderMapper orders = mock(WorkOrderMapper.class);
         WorkOrder target = new WorkOrder();
@@ -75,23 +76,23 @@ class FinishedTestDeviceSummaryServiceTest {
         when(orders.selectList(any())).thenReturn(List.of());
         when(jdbc.query(contains("DATE(device_time)"),
             org.mockito.ArgumentMatchers.<RowMapper<FinishedTestDeviceSummaryService.Binding>>any(),
-            eq("z1"), eq("customer-b"))).thenAnswer(call -> {
+            eq("z1"), eq(tenant))).thenAnswer(call -> {
                 java.sql.ResultSet row = mock(java.sql.ResultSet.class);
                 when(row.getString("work_order_no")).thenReturn("WO-1");
                 when(row.getDate("detection_date")).thenReturn(java.sql.Date.valueOf("2026-11-14"));
-                when(row.getBoolean("manually_corrected")).thenReturn(true);
+                when(row.getBoolean("manually_corrected")).thenReturn(corrected);
                 RowMapper<FinishedTestDeviceSummaryService.Binding> mapper = call.getArgument(1);
                 return List.of(mapper.mapRow(row, 0));
             });
         when(jdbc.queryForObject(contains("qms_finished_test_settlement"), eq(Integer.class),
-            eq("z1"), eq("customer-b"), eq("WO-1"))).thenReturn(1);
+            eq("z1"), eq(tenant), eq("WO-1"))).thenReturn(1);
         when(jdbc.update(contains("UPDATE qms_equipment_telemetry"), eq("WO-2"), eq("z1"),
-            eq("customer-b"), eq("WO-1"))).thenReturn(1);
+            eq(tenant), eq("WO-1"))).thenReturn(1);
 
         var service = new FinishedTestDeviceSummaryService(jdbc, orders, mock(InspectionAccessScopeService.class));
 
         assertThat(service.bindZhongboWorkOrder("z1", "WO-2")).isEqualTo("WO-2");
-        verify(jdbc).update(contains("DELETE settlement"), eq("z1"), eq("customer-b"), eq("WO-1"));
+        verify(jdbc).update(contains("DELETE settlement"), eq("z1"), eq(tenant), eq("WO-1"));
     }
 
     @AfterEach
@@ -521,24 +522,48 @@ class FinishedTestDeviceSummaryServiceTest {
             .containsExactly("IN-1:1");
     }
 
-    @Test
-    void reviewedDeviceCountsCannotBeMovedToAnotherProductionOrder() {
-        TenantContext.set("customer-a", "supervisor");
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"customer-a", "customer-b"})
+    void reviewedDeviceCountsCannotBeMovedToAnotherProductionOrder(String tenant) {
+        TenantContext.set(tenant, "supervisor");
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         WorkOrderMapper orders = mock(WorkOrderMapper.class);
         WorkOrder target = new WorkOrder();
         target.setWorkOrderNo("WO-2");
         when(orders.selectOne(any())).thenReturn(target);
         when(jdbc.query(any(String.class), org.mockito.ArgumentMatchers.<RowMapper<FinishedTestDeviceSummaryService.Binding>>any(),
-            eq("z1"), eq("customer-a"))).thenReturn(List.of(
+            eq("z1"), eq(tenant))).thenReturn(List.of(
                 new FinishedTestDeviceSummaryService.Binding("WO-1", LocalDate.of(2026, 11, 3), true)));
-        when(jdbc.queryForObject(any(String.class), eq(Integer.class), eq("customer-a"), eq("customer-a"),
+        when(jdbc.queryForObject(any(String.class), eq(Integer.class), eq(tenant), eq(tenant),
             eq("WO-1"), eq(LocalDate.of(2026, 11, 3)))).thenReturn(1);
 
         var service = new FinishedTestDeviceSummaryService(jdbc, orders, mock(InspectionAccessScopeService.class));
 
         assertThatThrownBy(() -> service.bindZhongboWorkOrder("z1", "WO-2"))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("已审核");
+        verify(jdbc, never()).update(contains("DELETE settlement"), any(), any(), any());
+    }
+
+    @Test
+    void ordinarySettledRecordInAnotherTenantKeepsItsBinding() {
+        TenantContext.set("customer-a", "supervisor");
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        WorkOrderMapper orders = mock(WorkOrderMapper.class);
+        WorkOrder target = new WorkOrder();
+        target.setWorkOrderNo("WO-2");
+        when(orders.selectOne(any())).thenReturn(target);
+        when(jdbc.query(contains("DATE(device_time)"),
+            org.mockito.ArgumentMatchers.<RowMapper<FinishedTestDeviceSummaryService.Binding>>any(),
+            eq("z1"), eq("customer-a"))).thenReturn(List.of(
+                new FinishedTestDeviceSummaryService.Binding("WO-1", LocalDate.of(2026, 11, 3))));
+        when(jdbc.queryForObject(contains("qms_finished_test_settlement"), eq(Integer.class),
+            eq("z1"), eq("customer-a"), eq("WO-1"))).thenReturn(1);
+
+        var service = new FinishedTestDeviceSummaryService(jdbc, orders, mock(InspectionAccessScopeService.class));
+
+        assertThatThrownBy(() -> service.bindZhongboWorkOrder("z1", "WO-2"))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("已有结算数据");
+        verify(jdbc, never()).update(contains("DELETE settlement"), any(), any(), any());
     }
 
     @Test
